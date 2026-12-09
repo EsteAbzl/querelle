@@ -30,29 +30,6 @@ Fonction de Contrainte :
 
 ![diagramm pieuvre FC](../images/pieuvre-fc.drawio.svg)
 
-
-// à enlever
-//old
-- FP1 User         : Permettre la communication entre plusieurs hooligans
-
-- FC1 Sécurité     : Données personnelles protégés, sécurité des comptes, communications.
-- FC2 Plateforme   : Utilisation sur un navigateur web.
-- FC3 Opérations   : Application disponible sans intéruptions, diagnosticable.
-- FC4 Canaux       : S'adresser sur des canaux divers : différents groupes, seul à seul, etc
-- FC5 Temps Réel   : Communications fluides, latence très faible.
-- FC6 Historique   : Persistance des messages.
-- FC7 Organisation : Le système doit être organisé, modéré
-
-//new
-- FP1 : Communication avec les autres user
-- FP2 : Met en place et modère les espaces d'échanges
-- FP3 : Authentifie les user
-
-- FC1 : Reste utilisable si le sytème d'authentification est down
-- FC2 : RGPD, transmissions chiffrées 
-- FC3 : Utilisable sur le web pour être supporté par la pluspart des appareils
-- FC4 : Diagnostiqué, mis à jour, et stoppé sans ressenti utilisateur
-
 ### Caractéristiques des fonctions 
 |Fonction |Critère d'évaluation |Niveau | Flexibilité|
 |--- |--- |--- | ---|
