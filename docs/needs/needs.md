@@ -41,6 +41,7 @@ Fonction de Contrainte :
 |FP2 Organisation|Changements non appliqués|-|-|
 |FP3 Authentification|Temps de réponse|<5s|basse|
 |FC1 Authentification lente/indisponible|Latence|<10s|moyenne|
-|FC2 Réglementation|Données cryptées|-|-|
+|FC2 Réglementation|Données personnelles chiffrés pour le stockage|-|-|
+|FC2 Réglementation|Communication sécurisées|-|-|
 |FC3 Intércompatibilité|Application web|-|-|
 |FC4 Opérabilité|up time|99%|haute|
