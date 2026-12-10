@@ -6,7 +6,10 @@ Ordre de lecture conseillé :
 2. [Contrat d'API](api/README.md) — routes par service et protocole WebSocket (pour le front).
 3. [Décisions d'architecture (ADR)](adr/README.md) — pourquoi chaque choix a été fait.
 
-Les diagrammes sont écrits en [Mermaid](https://mermaid.js.org/) directement dans les pages, sauf le diagramme de cas d'utilisation : [images/cas-utilisation-perimetre-mvp.drawio.svg](images/cas-utilisation-perimetre-mvp.drawio.svg), éditable avec diagrams.net.
+Les diagrammes sont de deux types :
+
+- [Mermaid](https://mermaid.js.org/) : écrits directement dans les pages (arc42 : contexte, briques, modèle de données, séquences, déploiement) ;
+- [draw.io](https://www.drawio.com/) : fichiers `.drawio.svg` dans [images/](images/), éditables avec diagrams.net ou l'extension VS Code Draw.io Integration — cas d'utilisation (arc42 §3.3), C4 ([c4/](c4/c4.md)), bête à cornes et pieuvres ([needs/](needs/needs.md)).
 
 ## Brouillons 🚧
 
