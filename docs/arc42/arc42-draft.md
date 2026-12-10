@@ -32,18 +32,16 @@ ABEHZELE Esteban · CAPBLANCQ Sylvain · CAZET-SUPERVIELLE Raphaël · CHOSSON C
 
 # 1. Introduction et objectifs
 
-> ⚠️ Incohérences non tranchées (Q2 et bus d'événements) — voir [arc42 §11.2](#112-points-ouverts).
-
 ## 1.1. Le produit
 
-Querelle est une messagerie communautaire (type Discord) pour supporters « ultras » / hooligans : les utilisateurs se regroupent en serveurs (crews), discutent dans des channels en temps réel, et (à terme) organisent des rendez-vous entre serveurs. La connexion se fait avec un compte Google ⟷ un pseudo + mot de passe.
+Querelle est une messagerie communautaire (type Discord) pour supporters « ultras » / hooligans : les utilisateurs se regroupent en serveurs (crews), discutent dans des channels en temps réel, et (à terme) organisent des rendez-vous entre serveurs. La connexion se fait avec un compte Google.
 
 ## 1.2. Objectifs de qualité (top 4, par priorité)
 
 | # | Objectif | Scénario concret |
 | --- | --- | --- |
 | Q1 | Temps réel | Un message envoyé apparaît chez les autres membres connectés du channel en < 500 ms. |
-| Q2 | Scalabilité horizontale | Si le nombre d'utilisateurs est multiplié par 10, on ajoute des instances sans modifier le code ⟷ en remplaçant la diffusion par un bus. |
+| Q2 | Scalabilité horizontale | Si le nombre d'utilisateurs est multiplié par 10, on ajoute des instances sans modifier le code. Le MVP ne déploie qu'une instance de realtime, mais la diffusion passe déjà par Redis Pub/Sub (ADR-0006). |
 | Q3 | Disponibilité | Le redémarrage du service temps réel ne fait perdre aucun message : les clients se reconnectent et rattrapent l'historique. |
 | Q4 | Exploitabilité | Un exploitant voit si un service est vivant (/health) et retrouve une erreur dans les logs grâce à son request_id. |
 
@@ -64,7 +62,7 @@ Querelle est une messagerie communautaire (type Discord) pour supporters « ultr
 | --- | --- |
 | Organisation | 4 personnes (2 ICC front + back, 2 IA back), rendu le 15/12/2026 à 20 h, oral le 16/12/2026. |
 | Organisation | Git obligatoire, Conventional Commits, notes individuelles basées sur les commits. |
-| Technique | Front en Lit / React / Vue / Angular (ICC). Back en Python / FastAPI (choix d'équipe, ADR-0004). |
+| Technique | Front en Lit / React / Vue / Angular (ICC) : Vue retenu (ADR-0011). Back en Python / FastAPI (choix d'équipe, ADR-0004). |
 | Technique | Le projet doit pouvoir être lancé par une personne extérieure avec la seule documentation → docker compose up. |
 | Conventions | Monorepo (ADR-0002), ADR au format MADR simplifié. |
 
@@ -75,7 +73,7 @@ Querelle est une messagerie communautaire (type Discord) pour supporters « ultr
 
 > 🚧 **Brouillon**
 
-> ⚠️ Incohérences non tranchées (mode de connexion, HTTPS / WSS, événement de suppression, invitations, specs des fonctionnalités conçues) — voir [arc42 §11.2](#112-points-ouverts).
+> ⚠️ Incohérence non tranchée (HTTPS / WSS) — voir [arc42 §11.2](#112-points-ouverts).
 
 ## 3.1. Contexte métier
 
@@ -88,20 +86,20 @@ flowchart LR
 
     membre -- "HTTPS ⟷ HTTP (REST) + WSS ⟷ WS" --> querelle
     exploitant -- "Logs, /health" --> querelle
-    querelle -- "Connexion OAuth 2.0 (option Google)" --> google
+    querelle -- "Connexion OAuth 2.0" --> google
 ```
 
 *Figure 1 — Contexte métier*
 
-Système externe : Google, pour la connexion (OAuth 2.0 / OpenID Connect) ⟷ aucun (pseudo + mot de passe gérés par auth-service).
+Système externe : Google, pour la connexion (OAuth 2.0 / OpenID Connect).
 
 ## 3.2. Contexte technique
 
 | Canal | Protocole | Usage |
 | --- | --- | --- |
-| Front → services | HTTPS ⟷ HTTP, JSON REST | Commandes (créer, envoyer, supprimer) et lectures (listes, historique). |
-| Front ↔ realtime-gateway | WSS ⟷ WS (JSON) | Réception des événements poussés (nouveau message, suppression ⟷ nouveau message seul). |
-| auth-service ↔ Google | HTTPS, OAuth 2.0 / OpenID Connect | Vérifier l'identité de l'utilisateur à la connexion. *(option : Google)* |
+| Front → services (via Traefik) | HTTPS ⟷ HTTP, JSON REST | Commandes (créer, envoyer, supprimer) et lectures (listes, historique). |
+| Front ↔ realtime (via Traefik) | WSS ⟷ WS (JSON) | Réception des événements poussés (nouveau message, suppression). |
+| auth ↔ Google | HTTPS, OAuth 2.0 / OpenID Connect | Vérifier l'identité de l'utilisateur à la connexion. |
 
 ## 3.3. Cas d'utilisation
 
@@ -109,7 +107,7 @@ Système externe : Google, pour la connexion (OAuth 2.0 / OpenID Connect) ⟷ au
 
 *Figure 2 — Diagramme de cas d'utilisation (MVP)* — source éditable : [cas-utilisation-perimetre-mvp.drawio.svg](../images/cas-utilisation-perimetre-mvp.drawio.svg) (diagrams.net / extension VS Code Draw.io Integration)
 
-L'admin serveur hérite de tous les cas d'utilisation du membre et y ajoute la modération de son serveur. Google n'intervient qu'à la connexion *(option : Google)* ; à la première connexion, le membre choisit son pseudo. Les cas en pointillés sont des bonus, codés seulement si le temps le permet. Les fonctionnalités conçues sans être codées (rencontres entre serveurs, messages privés, mentions, classement) n'apparaissent pas ici : elles sont documentées séparément (à rédiger ⟷ mention retirée).
+L'admin serveur hérite de tous les cas d'utilisation du membre et y ajoute la modération de son serveur. Google n'intervient qu'à la connexion ; à la première connexion, le membre choisit son pseudo. Les cas en pointillés sont des bonus, codés seulement si le temps le permet. Les fonctionnalités conçues sans être codées (rencontres entre serveurs, messages privés, mentions, classement) n'apparaissent pas ici.
 
 
 ---
@@ -118,16 +116,17 @@ L'admin serveur hérite de tous les cas d'utilisation du membre et y ajoute la m
 
 > 🚧 **Brouillon**
 
-> ⚠️ Incohérences non tranchées (communication asynchrone (Redis)) — voir [arc42 §11.2](#112-points-ouverts).
-
 | Problème | Décision | ADR |
 | --- | --- | --- |
 | Découpage | 4 services alignés sur les domaines : auth, community (serveurs, membres, channels, rôles), message, realtime (WebSocket). | [ADR-0003](../adr/0003-decoupage-services.md) |
-| Communication client | REST pour écrire/lire, WebSocket uniquement pour pousser les événements vers le client. | 🚧 |
-| Diffusion temps réel | message-service prévient realtime-gateway par un appel HTTP interne ⟷ des événements Redis. En cible (plusieurs instances), un bus d'événements (Kafka ⟷ Redis) prend le relais ([§8.4](#84-passage-à-léchelle-conçu)). | 🚧 |
-| Persistance | PostgreSQL, une base par service. | 🚧 |
-| Authentification | Connexion avec Google (OAuth 2.0), Google vérifiant l'identité ⟷ pseudo + mot de passe vérifiés par auth-service ; puis auth-service émet son propre JWT RS256 court + refresh token. Chaque service vérifie le JWT localement avec la clé publique. | 🚧 |
-| Identifiants de messages | Identifiants triables dans le temps (UUIDv7) → pagination par curseur. | 🚧 |
+| Communication client | REST pour écrire/lire, WebSocket uniquement pour pousser les événements vers le client (aucun message métier sur la WebSocket). | [ADR-0005](../adr/0005-rest-ecriture-websocket-push.md) |
+| Diffusion temps réel | message publie les événements sur Redis Pub/Sub (topic `server:{server_id}`) ; chaque instance de realtime s'abonne aux serveurs de ses clients. Événements durables (NATS JetStream ou Kafka) seulement quand de nouveaux consommateurs en auront besoin ([§8.4](#84-passage-à-léchelle-conçu)). | [ADR-0006](../adr/0006-broker-pub-sub.md) |
+| Autorisation entre services | message et realtime vérifient l'appartenance auprès de community (route interne, `server_id` dans l'URL, cache 30 s dans message seulement, refus si community est indisponible) ; community publie `member.removed` sur le topic Redis `community` pour couper l'accès d'un membre retiré. | [ADR-0010](../adr/0010-verification-appartenance.md) |
+| Point d'entrée | Traefik comme point d'entrée unique : seul port publié, même origine pour le front et l'API, répartition de charge entre les instances. | [ADR-0009](../adr/0009-reverse-proxy-traefik.md) |
+| Front | Vue (SPA en TypeScript, build Vite), choisi pour sa simplicité. | [ADR-0011](../adr/0011-front-vue-typescript.md) |
+| Persistance | PostgreSQL, une base par service (1 instance, 3 bases dans le MVP). | [ADR-0007](../adr/0007-postgresql-base-par-service.md) |
+| Authentification | Connexion avec Google (OAuth 2.0), Google vérifiant l'identité (plus une connexion de démo, désactivée par défaut, pour les tests) ; puis auth émet son propre JWT RS256 court (15 min) + refresh token rotatif. Chaque service vérifie le JWT localement avec la clé publique. | [ADR-0008](../adr/0008-authentification-jwt.md) |
+| Identifiants de messages | Identifiants triables dans le temps (UUIDv7, générés par PostgreSQL 18) → pagination par curseur. | [ADR-0007](../adr/0007-postgresql-base-par-service.md) |
 
 
 ---
@@ -136,37 +135,45 @@ L'admin serveur hérite de tous les cas d'utilisation du membre et y ajoute la m
 
 > 🚧 **Brouillon**
 
-> ⚠️ Incohérences non tranchées (reverse proxy, channel → serveur) — voir [arc42 §11.2](#112-points-ouverts).
+> ⚠️ Incohérence non tranchée (HTTPS / WSS) — voir [arc42 §11.2](#112-points-ouverts).
 
 ```mermaid
 flowchart TB
     front["Front web<br/>SPA"]
-    auth["auth-service"]
-    message["message-service"]
-    realtime["realtime-gateway"]
-    community["community-service"]
+    traefik["Traefik<br/>reverse proxy"]
+    auth["auth"]
+    message["message"]
+    realtime["realtime"]
+    community["community"]
     google(["Google"])
     auth_db[("PostgreSQL<br/>auth_db")]
     message_db[("PostgreSQL<br/>message_db")]
     community_db[("PostgreSQL<br/>community_db")]
+    redis[("Redis<br/>Pub/Sub")]
 
-    front -- "HTTPS ⟷ HTTP" --> auth
-    front -- "HTTPS ⟷ HTTP" --> message
-    front -- "HTTPS ⟷ HTTP" --> community
-    front -- "WSS ⟷ WS /ws" --> realtime
+    front -- "HTTPS ⟷ HTTP" --> traefik
+    front -- "WSS ⟷ WS /ws" --> traefik
+    traefik -- "/api/auth/*" --> auth
+    traefik -- "/api/servers/{sid}/channels/{id}/messages<br/>/api/messages/*" --> message
+    traefik -- "/api/servers/*, /api/invites/*<br/>/api/channels/{id}" --> community
+    traefik -- "/ws" --> realtime
 
-    auth -- "OAuth 2.0<br/>échange du code<br/>(option Google)" --> google
+    auth -- "OAuth 2.0<br/>échange du code" --> google
     auth --> auth_db
     message --> message_db
-    message -- "nouvel événement<br/>(HTTP interne ⟷ Redis)" --> realtime
+    message -- "PUBLISH server:{id}" --> redis
+    realtime -- "SUBSCRIBE server:{id}" --> redis
+    community -- "PUBLISH community<br/>(member.removed)" --> redis
+    message -- "SUBSCRIBE community" --> redis
+    realtime -- "SUBSCRIBE community" --> redis
     message -- "vérifie appartenance<br/>(HTTP, cache 30 s)" --> community
-    realtime -- "vérifie appartenance" --> community
+    realtime -- "vérifie appartenance<br/>(HTTP, sans cache)" --> community
     community --> community_db
 ```
 
 *Figure 3 — Vue en briques (containers)*
 
-Le front appelle directement chaque service ⟷ passe par un reverse proxy (Traefik). Les routes /internal/* ne sont accessibles que sur le réseau Docker interne, jamais depuis le navigateur.
+Le front passe par Traefik, seul point d'entrée ([ADR-0009](../adr/0009-reverse-proxy-traefik.md)) : il route chaque préfixe vers le bon service et répartit la charge entre ses instances. Les routes /internal/* ne sont pas routées : elles ne sont accessibles que sur le réseau Docker interne, jamais depuis le navigateur.
 
 ## 5.1. Responsabilités et API
 
@@ -179,28 +186,29 @@ erDiagram
     %% auth_db
     USER {
         uuid id PK
-        string google_sub UK "identifiant Google"
+        string google_sub UK "identifiant Google, ou demo:uuid"
         string username UK "pseudo"
         timestamp created_at
     }
     REFRESH_TOKEN {
         uuid id PK
         uuid user_id
+        uuid family_id "session (rotation)"
         string token_hash
         timestamp expires_at
+        timestamp used_at
+        timestamp revoked_at
     }
 
     %% community_db
     SERVER {
         uuid id PK
         string name
-        string tag "bonus"
-        uuid owner_id
     }
     MEMBERSHIP {
         uuid server_id PK
         uuid user_id PK
-        string role "owner, admin ou member"
+        string role "admin ou user"
     }
     CHANNEL {
         uuid id PK
@@ -219,6 +227,7 @@ erDiagram
         uuid channel_id
         uuid server_id
         uuid author_id
+        string author_username "copié du JWT"
         string content
         timestamp created_at
         timestamp deleted_at
@@ -233,7 +242,11 @@ erDiagram
 
 *Figure 4 — Modèle de données (MVP)*
 
-USER vit dans auth_db, SERVER / MEMBERSHIP / CHANNEL / INVITE dans community_db, MESSAGE dans message_db. Pas de clé étrangère entre bases : les identifiants sont des références logiques. USER ne garde que l'identifiant Google (google_sub) *(option : Google)* et le pseudo choisi : ni nom réel, ni mot de passe.
+Chaque refresh token appartient à une famille (une session) : il est remplacé à chaque utilisation (used_at), et la réutilisation d'un token déjà utilisé révoque toute la famille, sauf dans les 10 s qui suivent sa rotation (plusieurs onglets) (ADR-0008). Les messages sont indexés par (channel_id, id DESC) pour l'historique paginé (ADR-0007).
+
+Deux rôles par serveur, stockés dans MEMBERSHIP.role : admin (modération du serveur) et user (membre). Le créateur d'un serveur en devient admin ; c'est le seul admin du serveur : le MVP ne permet pas de nommer d'autres admins. Si l'admin quitte le serveur, le serveur est supprimé.
+
+USER vit dans auth_db, SERVER / MEMBERSHIP / CHANNEL / INVITE dans community_db, MESSAGE dans message_db. Pas de clé étrangère entre bases : les identifiants sont des références logiques. USER ne garde que l'identifiant Google (google_sub, ou demo:<uuid> pour un compte de démo) et le pseudo choisi : ni nom réel, ni mot de passe.
 
 
 ---
@@ -241,8 +254,6 @@ USER vit dans auth_db, SERVER / MEMBERSHIP / CHANNEL / INVITE dans community_db,
 # 6. Vue d'exécution (scénarios clés)
 
 > 🚧 **Brouillon**
-
-> ⚠️ Incohérences non tranchées (communication asynchrone (Redis), channel → serveur, mode de connexion) — voir [arc42 §11.2](#112-points-ouverts).
 
 ## 6.1. Envoi et réception d'un message
 
@@ -253,15 +264,17 @@ sequenceDiagram
     participant message as message
     participant community as community
     participant db as message_db
+    participant redis as Redis
     participant realtime as realtime
     participant bob as Front Bob
 
-    alice->>message: POST /channels/{id}/messages ⟷ /servers/{sid}/channels/{id}/messages
-    message->>community: Alice membre ? (cache 30 s)
+    alice->>message: POST /api/servers/{sid}/channels/{id}/messages
+    message->>community: Alice membre de sid, channel dans sid ? (cache 30 s)
     community-->>message: oui
     message->>db: INSERT (id UUIDv7)
     message-->>alice: 201 Created
-    message-)realtime: nouvel événement (HTTP interne ⟷ Redis)
+    message-)redis: PUBLISH server:{sid} message.created
+    redis-)realtime: événement (instances abonnées)
     realtime-)bob: op: event, message.created
 ```
 
@@ -269,27 +282,31 @@ sequenceDiagram
 
 Points à défendre :
 
-* La réponse 201 n'attend pas la diffusion : l'écriture en base est la source de vérité, la diffusion est « au mieux ».
+* La réponse 201 n'attend pas la diffusion : l'écriture en base est la source de vérité, la diffusion est « au mieux ». L'événement est publié après le commit ; un échec de publication ne fait pas échouer la requête.
 
-* Si l'événement n'arrive pas (realtime redémarre), le client récupère le message via l'historique ([§6.2](#62-connexion--reconnexion-websocket-et-rattrapage)).
+* L'émetteur reçoit son message deux fois (réponse 201 + événement) : le front dédoublonne par id ([ADR-0005](../adr/0005-rest-ecriture-websocket-push.md)).
+
+* Redis Pub/Sub est « at-most-once » : si l'événement n'arrive pas (realtime ou Redis redémarre), le client récupère le message via l'historique ([§6.2](#62-connexion--reconnexion-websocket-et-rattrapage)).
 
 ## 6.2. Connexion / reconnexion WebSocket et rattrapage
 
-1. Le front ouvre /ws et envoie {op: auth} → realtime-gateway valide le JWT localement.
+1. Le front ouvre /ws et envoie {op: auth} → realtime valide le JWT localement.
 
-2. Pour chaque serveur affiché, {op: subscribe, server_id} → la gateway vérifie l'appartenance auprès de community-service.
+2. Pour chaque serveur affiché, {op: subscribe, server_id} → la gateway vérifie l'appartenance auprès de community, puis s'abonne au topic Redis server:{server_id} si aucun de ses clients ne l'était déjà (désabonnement quand le dernier part), et confirme ({op: subscribed}). Ensuite seulement, le front charge l'historique et dédoublonne par id.
 
-3. Après une reconnexion (backoff exponentiel), le front appelle GET /api/channels/{id}/messages?after={dernier_id_reçu} pour combler le trou.
+3. Avant l'expiration de l'access token (15 min), le front obtient un token frais (POST /api/auth/refresh) et renvoie {op: auth} sur la même connexion ; la gateway revérifie alors l'appartenance de chaque abonnement et désabonne le client des serveurs qu'il a quittés ou dont il a été exclu (filet de sécurité : normalement, l'événement member.removed l'a déjà désabonné, [ADR-0010](../adr/0010-verification-appartenance.md)). Sans renouvellement, la gateway ferme la connexion.
+
+4. Après une reconnexion (backoff exponentiel), et à chaque ouverture d'un channel, le front appelle GET /api/servers/{sid}/channels/{id}/messages?after={dernier_id_reçu} pour combler le trou.
+
+Si la gateway perd sa connexion à Redis, elle ferme les WebSockets de ses clients (code 4003) pour les forcer à se reconnecter et rattraper.
 
 ## 6.3. Authentification (connexion Google)
-
-*(option : Google)*
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant front as Front (navigateur)
-    participant auth as auth-service
+    participant auth as auth
     participant google as Google
 
     front->>auth: GET /api/auth/google/login
@@ -302,7 +319,7 @@ sequenceDiagram
     auth->>auth: crée le compte à la 1re connexion
     auth-->>front: cookie refresh (httpOnly) + retour à l'app
     front->>auth: POST /api/auth/refresh
-    auth-->>front: access token JWT (15 min)
+    auth-->>front: access token JWT (15 min) + nouveau cookie refresh (rotation)
 ```
 
 *Figure 6 — Connexion avec Google*
@@ -311,7 +328,9 @@ sequenceDiagram
 
 * À la 1re connexion, le compte est créé et le front demande de choisir un pseudo (PATCH /api/auth/me).
 
-* Ensuite, Querelle n'appelle plus Google : chaque service vérifie le JWT avec la clé publique de jwks.json. À expiration (15 min), le front appelle POST /api/auth/refresh.
+* Connexion de démo (si AUTH_DEMO_LOGIN=true) : POST /api/auth/demo/login remplace les étapes 1 à 9 ; le compte est créé sans Google et le front passe directement au choix du pseudo.
+
+* Ensuite, Querelle n'appelle plus Google : chaque service vérifie le JWT avec la clé publique de jwks.json. À expiration (15 min), le front appelle POST /api/auth/refresh : l'ancien refresh token est consommé et un nouveau est posé en cookie. Si un refresh token déjà utilisé est présenté (vol probable), toute la session est révoquée (ADR-0008).
 
 
 ---
@@ -320,13 +339,13 @@ sequenceDiagram
 
 > 🚧 **Brouillon**
 
-> ⚠️ Incohérences non tranchées (reverse proxy, HTTPS / WSS, Prometheus / Grafana) — voir [arc42 §11.2](#112-points-ouverts).
+> ⚠️ Incohérences non tranchées (HTTPS / WSS, Prometheus / Grafana) — voir [arc42 §11.2](#112-points-ouverts).
 
 ## 7.1. MVP (rendu et démo)
 
-docker compose up lance : front, auth, community, message, realtime et postgres (1 instance, 3 bases).
+docker compose up lance, en une seule instance chacun : traefik, front, auth, community, message, realtime, postgres 18 (1 instance, 3 bases) et redis (Pub/Sub, non exposé).
 
-Configuration par variables d'environnement (.env.example fourni), aucun secret commité. Les identifiants du client OAuth Google (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET) vont dans .env ; le README explique comment les créer. *(option : Google)*
+Configuration par variables d'environnement (.env.example fourni), aucun secret commité. La clé privée JWT n'est fournie qu'à auth. Les identifiants du client OAuth Google (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET) vont dans .env ; le README explique comment les créer. AUTH_DEMO_LOGIN=true active la connexion de démo, qui ne demande ni compte Google ni client OAuth (désactivée par défaut). Sans GOOGLE_CLIENT_ID, auth démarre quand même ; seule la connexion Google est indisponible.
 
 ```mermaid
 flowchart LR
@@ -338,17 +357,19 @@ flowchart LR
 
     subgraph hote["«device» Machine hôte (Linux, macOS ou Windows)"]
         subgraph docker["«execution environment» Docker Engine — docker compose up"]
+            traefik["«container» traefik<br/><small>reverse proxy, seul port publié</small>"]
             subgraph reseau["réseau Docker interne"]
                 front["«container» front :3000<br/><small>serveur web statique (build du front)</small>"]
-                auth["«container» auth-service :8001<br/><small>FastAPI · OAuth, JWT RS256</small>"]
-                realtime["«container» realtime-gateway :8004<br/><small>FastAPI · WebSocket, sans état</small>"]
-                community["«container» community-service :8002<br/><small>FastAPI · serveurs, membres, channels</small>"]
-                message["«container» message-service :8003<br/><small>FastAPI · messages, historique</small>"]
+                auth["«container» auth :8001<br/><small>FastAPI · OAuth, JWT RS256</small>"]
+                realtime["«container» realtime :8004<br/><small>FastAPI · WebSocket, sans état</small>"]
+                community["«container» community :8002<br/><small>FastAPI · serveurs, membres, channels</small>"]
+                message["«container» message :8003<br/><small>FastAPI · messages, historique</small>"]
                 subgraph pg["«container» postgres — 1 instance, port 5432 non publié"]
                     auth_db[("auth_db")]
                     community_db[("community_db")]
                     message_db[("message_db")]
                 end
+                redis[("«container» redis<br/><small>Pub/Sub, port 6379 non publié</small>")]
                 env[/"«file» .env (non commité)<br/><small>GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, clés JWT…</small>"/]
             end
             volume[("volume Docker nommé<br/><small>persistance des données</small>")]
@@ -357,17 +378,22 @@ flowchart LR
 
     google["«système externe» Google<br/><small>OAuth 2.0 / OpenID Connect<br/>accounts.google.com</small>"]
 
-    spa -- "HTTP :3000" --> front
-    spa -- "HTTPS ⟷ HTTP (REST)" --> auth
-    spa -- "WSS ⟷ WS" --> realtime
-    spa -- "HTTPS ⟷ HTTP (REST)" --> community
-    spa -- "HTTPS ⟷ HTTP (REST)" --> message
+    spa -- "HTTPS ⟷ HTTP (front, REST)<br/>+ WSS ⟷ WS" --> traefik
+    traefik -- "/" --> front
+    traefik -- "/api/auth/*" --> auth
+    traefik -- "/api/servers/*, /api/invites/*, /api/channels/{id}" --> community
+    traefik -- "/api/servers/…/messages, /api/messages/*" --> message
+    traefik -- "/ws" --> realtime
     spa -. "redirection du navigateur vers Google (consentement)" .-> google
 
     auth -- "HTTPS (vérification du jeton Google)" --> google
     realtime -- "/internal appartenance" --> community
     message -- "/internal appartenance" --> community
-    message -- "POST /internal/events<br/>(option HTTP interne)" --> realtime
+    message -- "PUBLISH server:{id}" --> redis
+    realtime -- "SUBSCRIBE server:{id}" --> redis
+    community -- "PUBLISH community" --> redis
+    message -- "SUBSCRIBE community" --> redis
+    realtime -- "SUBSCRIBE community" --> redis
 
     auth --> auth_db
     community --> community_db
@@ -375,20 +401,20 @@ flowchart LR
     pg --- volume
     env -.- auth
 
-    note["Note — MVP :<br/>• un conteneur par service<br/>• le front appelle chaque service directement (pas de proxy ⟷ Traefik en entrée)<br/>• /internal/* et PostgreSQL restent sur le réseau Docker interne<br/>• les données survivent aux redémarrages (volume)"]
+    note["Note — MVP :<br/>• un conteneur par service<br/>• Traefik est le seul port publié : il sert le front et route l'API et la WebSocket<br/>• /internal/*, PostgreSQL et Redis restent sur le réseau Docker interne<br/>• les données survivent aux redémarrages (volume)"]
     note ~~~ spa
 ```
 
-*Figure 7 — Diagramme de déploiement (MVP)* *(options : accès direct, Google)*
+*Figure 7 — Diagramme de déploiement (MVP)*
 
-Tous les conteneurs tournent sur une seule machine et communiquent par le réseau Docker interne. Le navigateur appelle directement chaque service sur son port publié ⟷ passe par un reverse proxy (Traefik) (REST) et realtime-gateway en WebSocket. Les appels /internal/* (appartenance, diffusion des événements) et PostgreSQL ne sont jamais exposés à l'extérieur. Les secrets sont lus dans le fichier .env, et les données survivent aux redémarrages grâce au volume pgdata. Le déploiement cible, avec plusieurs instances, est décrit en 7.2.
+Tous les conteneurs tournent sur une seule machine et communiquent par le réseau Docker interne. Le navigateur ne parle qu'à Traefik, seul conteneur dont le port est publié : il sert le front et route l'API (REST) et la WebSocket vers les services (une instance par service dans le MVP, dont une seule instance de realtime ; Traefik répartirait la charge entre plusieurs instances en cible, [ADR-0009](../adr/0009-reverse-proxy-traefik.md)). Les appels /internal/* (appartenance), PostgreSQL et Redis ne sont jamais exposés à l'extérieur. Les secrets sont lus dans le fichier .env, et les données survivent aux redémarrages grâce au volume pgdata. Le déploiement cible, avec plusieurs instances, est décrit en 7.2.
 
 ## 7.2. Cible conçue (non réalisée)
 
 | Élément | Cible |
 | --- | --- |
 | PostgreSQL | Instance managée par service, primaire + réplique en lecture (historique servi par les répliques). |
-| Temps réel | Plusieurs instances de realtime-gateway reliées par un bus d'événements (Kafka ⟷ Redis). |
+| Temps réel | Plusieurs instances de realtime reliées par Redis Pub/Sub (Redis répliqué ou managé), sans changement de code. |
 | Entrée | Load balancer avec support WebSocket ; pas de sticky session nécessaire (gateway sans état). |
 | Supervision | Prometheus + Grafana pour suivre latence, trafic, erreurs et saturation (conçu ⟷ livré dans le MVP). |
 
@@ -399,17 +425,27 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 
 > 🚧 **Brouillon**
 
-> ⚠️ Incohérences non tranchées (mode de connexion, communication asynchrone (Redis), cache d'appartenance, HTTPS / WSS, Prometheus / Grafana, Q2 et bus d'événements) — voir [arc42 §11.2](#112-points-ouverts).
+> ⚠️ Incohérence non tranchée (Prometheus / Grafana) — voir [arc42 §11.2](#112-points-ouverts).
 
 ## 8.1. Sécurité
 
-* *(option : Google)* Connexion déléguée à Google (OAuth 2.0) : aucun mot de passe stocké ; auth-service vérifie la signature et le destinataire du jeton Google.
+* Connexion déléguée à Google ([ADR-0008](../adr/0008-authentification-jwt.md)) (OAuth 2.0) : aucun mot de passe stocké ; auth vérifie la signature et le destinataire du jeton Google.
 
-* JWT RS256 : seul auth-service détient la clé privée ; le refresh token est dans un cookie httpOnly (inaccessible au JavaScript).
+* JWT RS256 ([ADR-0008](../adr/0008-authentification-jwt.md)) : seul auth détient la clé privée (fournie par secret, jamais commitée) ; les autres services vérifient signature, iss, aud et exp avec la clé publique de jwks.json, mise en cache (rotation de clé via kid). Access token de 15 min : un token volé reste valide jusqu'à son expiration (risque accepté).
+
+* Refresh token opaque dans un cookie HttpOnly; Secure; SameSite=Strict (inaccessible au JavaScript), stocké haché, renouvelé à chaque utilisation ; réutilisation d'un ancien token ⇒ révocation de la session. La déconnexion révoque la session.
+
+* L'access token reste en mémoire dans le front (jamais dans localStorage) ; plusieurs onglets qui rafraîchissent en même temps sont tolérés par une période de grâce de 10 s.
+
+* Données personnelles : seuls l'identifiant Google (google_sub) et le pseudo sont stockés (ni nom réel, ni e-mail, ni mot de passe) ; ils ne sont pas chiffrés, le refresh token est haché. Rien de sensible à chiffrer.
+
+* Connexion de démo (POST /api/auth/demo/login) : crée un compte sans passer par Google ; uniquement si AUTH_DEMO_LOGIN=true, désactivée par défaut et jamais en production ; avertissement journalisé au démarrage.
+
+* Les rôles ne sont pas dans le JWT : ils sont vérifiés auprès de community.
 
 * Autorisation dans chaque service : défense en profondeur.
 
-* Le token WebSocket est envoyé dans le premier message, pas dans l'URL (les URL finissent dans les logs).
+* Le token WebSocket est envoyé dans le premier message, pas dans l'URL (les URL finissent dans les logs), puis renvoyé avant expiration ; sinon la gateway ferme la connexion.
 
 ## 8.2. Observabilité
 
@@ -423,16 +459,19 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 
 * Timeouts explicites (ex. 2 s) sur les appels HTTP entre services.
 
-* Cache de l'appartenance (30 s) dans message-service et realtime : community-service brièvement indisponible ≠ messagerie indisponible. Si community-service est indisponible : entrée expirée servie ⟷ refus. À l'exclusion d'un membre : cache invalidé ⟷ délai ≤ 30 s accepté.
+* Redis indisponible : les messages sont toujours enregistrés (201), seule la diffusion est interrompue ; la gateway ferme les WebSockets et les clients rattrapent par l'historique ([§6.2](#62-connexion--reconnexion-websocket-et-rattrapage)).
+
+* Cache de l'appartenance (30 s) dans message : community brièvement indisponible ≠ messagerie indisponible. Si community est indisponible et que l'entrée a expiré : refus (503), on n'autorise jamais à partir d'une information périmée. Au retrait d'un membre (exclusion, départ, suppression du serveur), community publie member.removed sur le topic Redis community : message vide l'entrée du cache, realtime désabonne le membre. Si l'événement est perdu, l'entrée expire au plus 30 s plus tard. realtime n'a pas de cache : il interroge community à chaque subscribe et à chaque nouvelle authentification, et refuse le subscribe si community ne répond pas ([ADR-0010](../adr/0010-verification-appartenance.md)).
 
 ## 8.4. Passage à l'échelle (conçu)
 
 | Goulot d'étranglement | Réponse prévue |
 | --- | --- |
-| Nombre de connexions WebSocket | Plusieurs instances de realtime-gateway. Un bus d'événements (Kafka ⟷ Redis) remplace l'appel HTTP interne pour que chaque instance reçoive les messages de ses clients. |
-| Volume de messages en base | Index (channel_id, id DESC), puis partitionnement par channel_id. |
+| Nombre de connexions WebSocket | Plusieurs instances de realtime, chacune abonnée sur Redis Pub/Sub aux serveurs de ses clients : aucun changement de code ([ADR-0006](../adr/0006-broker-pub-sub.md)). |
+| Volume de messages en base | Index (channel_id, id DESC), puis partitionnement par channel_id. À très grande échelle : Cassandra / ScyllaDB partitionné par channel ([ADR-0007](../adr/0007-postgresql-base-par-service.md)). |
 | Lecture de l'historique | Répliques en lecture + cache des derniers messages par channel. |
 | Couplage message → community | Copie locale des appartenances, mise à jour par événements, au lieu d'un appel HTTP. |
+| Nouveaux consommateurs d'événements (purge à la suppression d'un serveur, mentions, notifications, classement) | Événements durables et rejouables : NATS JetStream ou Kafka (nouvelle ADR) ; Redis Pub/Sub reste pour le fan-out éphémère. |
 
 ## 8.5. Qualité du code
 
@@ -453,22 +492,27 @@ Les ADR sont dans le dossier [adr/](../adr/README.md). Récapitulatif :
 | [0002](../adr/0002-monorepo.md) | Monorepo (front + microservices) | Acceptée |
 | [0003](../adr/0003-decoupage-services.md) | Découpage en 4 services | Acceptée |
 | [0004](../adr/0004-python-fastapi.md) | Back en Python / FastAPI | Acceptée |
+| [0005](../adr/0005-rest-ecriture-websocket-push.md) | REST pour les commandes, WebSocket pour la diffusion | Proposée |
+| [0006](../adr/0006-broker-pub-sub.md) | Redis Pub/Sub pour la diffusion temps réel | Proposée |
+| [0007](../adr/0007-postgresql-base-par-service.md) | PostgreSQL, une base par service | Proposée |
+| [0008](../adr/0008-authentification-jwt.md) | Connexion Google, JWT RS256 court + refresh token rotatif | Proposée |
+| [0009](../adr/0009-reverse-proxy-traefik.md) | Traefik comme point d'entrée unique | Proposée |
+| [0010](../adr/0010-verification-appartenance.md) | Vérification d'appartenance : route interne, cache 30 s, member.removed | Proposée |
+| [0011](../adr/0011-front-vue-typescript.md) | Vue pour le front | Proposée |
 
-D'autres choix décrits dans ce document (marqués 🚧) sont en cours de discussion. Ils seront ajoutés ici une fois formalisés en ADR.
+Les choix encore non tranchés sont listés en [§11.2](#112-points-ouverts) ; ils feront l'objet d'une ADR une fois décidés.
 
 
 ---
 
 # 10. Exigences de qualité — scénarios
 
-> ⚠️ Incohérences non tranchées (cache d'appartenance (QS-3, QS-4)) — voir [arc42 §11.2](#112-points-ouverts).
-
 | ID | Qualité | Stimulus | Réponse attendue | Mesure |
 | --- | --- | --- | --- | --- |
 | QS-1 | Performance | 100 utilisateurs envoient 1 msg/s chacun | Les messages sont reçus par les abonnés | p95 bout-en-bout < 500 ms |
 | QS-2 | Disponibilité | Redémarrage du service realtime | Les clients se reconnectent et rattrapent | 0 message perdu, reconnexion < 5 s |
-| QS-3 | Disponibilité | community-service indisponible 20 s | Les membres déjà actifs continuent à écrire | 0 erreur d'envoi ⟷ erreurs possibles après expiration du cache (30 s) |
-| QS-4 | Sécurité | Un non-membre poste dans un channel | Refus | 403 immédiat ⟷ 403 sous 30 s (membre exclu), événement journalisé |
+| QS-3 | Disponibilité | community indisponible 20 s | Les membres dont l'appartenance est en cache continuent à écrire jusqu'à son expiration | 0 erreur tant que l'entrée est valide ; 503 au plus 30 s après le début de la panne |
+| QS-4 | Sécurité | Un non-membre poste dans un channel | Refus | 403 immédiat ; membre exclu : 403 dès réception de member.removed, au plus 30 s si l'événement est perdu ; événement journalisé |
 | QS-5 | Portabilité | Une personne extérieure clone le dépôt | Le projet tourne | docker compose up + README, < 10 min |
 
 Idéalement, QS-1 et QS-2 sont démontrés (script de charge k6/Locust + docker restart du service realtime pendant la démo).
@@ -484,8 +528,11 @@ Idéalement, QS-1 et QS-2 sont démontrés (script de charge k6/Locust + docker 
 | --- | --- | --- |
 | Délai très court | MVP incomplet | Périmètre réduit, template de service commun, front branché tôt sur des mocks du contrat [§5.1](../api/README.md). |
 | WebSocket : partie la plus délicate | Démo cassée | La prototyper en priorité. |
-| Une seule instance realtime dans le MVP | Pas de haute disponibilité du temps réel | Rattrapage via l'historique ([§6.2](#62-connexion--reconnexion-websocket-et-rattrapage)) ; bus d'événements en cible ([§8.4](#84-passage-à-léchelle-conçu)). |
-| Dépendance à Google *(option : Google)* | Connexion impossible si Google est indisponible ou si le client OAuth n'est pas configuré | README pas à pas pour créer le client OAuth ; identifiants de test fournis aux enseignants. |
+| Une seule instance realtime dans le MVP | Pas de haute disponibilité du temps réel | Rattrapage via l'historique ([§6.2](#62-connexion--reconnexion-websocket-et-rattrapage)) ; plusieurs instances derrière un load balancer en cible ([§7.2](#72-cible-conçue-non-réalisée)). |
+| Redis unique dans le MVP | Plus de diffusion temps réel tant qu'il est arrêté (l'écriture continue) | Rattrapage via l'historique ; Redis répliqué en cible ([§7.2](#72-cible-conçue-non-réalisée)). |
+| PostgreSQL unique dans le MVP | Panne de toutes les données | Volume persistant ; primaire + répliques par service en cible ([§7.2](#72-cible-conçue-non-réalisée)). |
+| Fuite de la clé privée JWT | Tokens forgés pour n'importe quel utilisateur | Clé uniquement dans auth, lue depuis .env / secret, jamais commitée ; rotation via kid. |
+| Dépendance au service d'authentification Google | Connexion impossible si Google est indisponible ou si le client OAuth n'est pas configuré | Lancement du service auth en mode demo qui permet de se connecter en contournant l'authentification Google (AUTH_DEMO_LOGIN=true, ADR-0008).  |
 | « Bus factor » : chacun doit savoir répondre sur tout | Mauvaise note individuelle | Revue croisée des PR. |
 
 ## 11.2. Points ouverts
@@ -494,18 +541,8 @@ Incohérences connues entre les documents, non tranchées. Les options sont écr
 
 | Point | Options | Emplacements | Constat |
 | --- | --- | --- | --- |
-| Mode de connexion | Google ⟷ pseudo + mot de passe | §1.1, §3.1, §3.2, §3.3, §4, §5, §6.3, §7.1, §8.1, §11.1, §12, api/README.md, api/auth-service.md | ADR-0003 parle de mots de passe ; l'arc42 et l'API retiennent la connexion Google, sans mot de passe. |
-| Communication asynchrone (Redis) | MVP : HTTP interne ⟷ Redis · cible : Kafka ⟷ Redis | §4, §5 (diagramme), §6.1, §7 (diagramme, §7.2), §8.4, api/realtime-gateway.md | Les ADR prévoient des événements Redis et redis-py ; l'arc42 retient un appel HTTP interne (MVP) puis Kafka (cible), sans Redis. |
-| Reverse proxy (Traefik) | accès direct ⟷ Traefik | §5, §7.1 (texte, diagramme, légende) | ADR-0002 prévoit infra/traefik ; l'arc42 fait appeler chaque service directement par le navigateur. |
-| Invitations | génération : Bonus ⟷ MVP ⟷ code créé avec le serveur · utilisation : MVP ⟷ Bonus | api/community-service.md, §3.3 (diagramme) | Rejoindre un serveur avec un code est MVP, mais générer le code est Bonus : sans génération, personne ne peut rejoindre un serveur. |
-| Cache d'appartenance et panne de community | entrée expirée servie ⟷ refus | §8.3, §10 (QS-3) | Avec un cache de 30 s, un membre dont l'entrée a 25 s la perd 5 s après le début d'une panne de 20 s : « 0 erreur d'envoi » n'est pas garanti. |
-| Cache d'appartenance et exclusion | cache invalidé ⟷ délai ≤ 30 s accepté | §8.3, §10 (QS-4) | Un membre exclu peut encore poster jusqu'à 30 s, alors que QS-4 attend un 403 pour un non-membre. |
-| Q2 et bus d'événements | sans modifier le code ⟷ en remplaçant la diffusion par un bus | §1.2 (Q2) | Q2 promet d'ajouter des instances sans modifier le code ; §8.4 remplace l'appel HTTP interne par Kafka pour plusieurs gateways, ce qui modifie le code. |
-| HTTPS / WSS sans TLS | HTTPS ⟷ HTTP · WSS ⟷ WS | §3.1 (diagramme), §3.2, §5 (diagramme), §7 (diagramme) | HTTPS, WSS et le cookie de refresh sont annoncés, mais le MVP n'a ni reverse proxy ni configuration TLS : le navigateur parle aux ports publiés en HTTP / WS. |
-| Channel → serveur pour message-service | route interne ⟷ server_id dans l'URL ⟷ copie locale | api/community-service.md, api/message-service.md, §6.1 | POST /api/channels/{id}/messages ne donne que channel_id, mais la vérification d'appartenance exige server_id, et aucune route interne ne fait la correspondance. |
-| Prometheus / Grafana | conçu ⟷ livré dans le MVP | §7.2, §8.2 | ADR-0002 place prometheus, grafana et les métriques dans le dépôt ; l'arc42 les dit conçus mais non réalisés. |
-| Specs des fonctionnalités conçues | à rédiger ⟷ mention retirée | §3.3 | ADR-0002 et §3.3 renvoient à une documentation séparée des fonctionnalités conçues, qui n'existe pas. |
-| Événement de suppression | message.deleted ⟷ pas d'événement | §3.2, api/realtime-gateway.md | §3.2 annonce des événements de suppression, mais le protocole WebSocket ne documente que message.created. |
+| HTTPS / WSS sans TLS | HTTPS ⟷ HTTP · WSS ⟷ WS | §3.1 (diagramme), §3.2, §5 (diagramme), §7 (diagramme) | HTTPS, WSS et le cookie de refresh sont annoncés, mais le MVP n'a pas de configuration TLS : le navigateur parle à Traefik en HTTP / WS (ADR-0009 en fait l'endroit où terminer TLS). Le cookie Secure d'ADR-0008 n'est envoyé qu'en HTTPS (sauf sur localhost). |
+| Prometheus / Grafana | conçu ⟷ livré dans le MVP | §7.2, §8.2 | Aucune ADR ne tranche la supervision ; §7.2 et §8.2 la disent conçue mais non réalisée. |
 
 
 ---
@@ -515,13 +552,15 @@ Incohérences connues entre les documents, non tranchées. Les options sont écr
 | Terme | Définition |
 | --- | --- |
 | ADR | Architecture Decision Record : fiche courte qui consigne une décision, son contexte et ses conséquences. |
-| Bus d'événements | Système qui transmet un événement (ex. nouveau message) à tous les services ou instances abonnés. |
 | Channel | Fil de discussion textuel dans un serveur. |
+| Famille de refresh tokens | Suite des refresh tokens d'une même session ; réutiliser un token déjà remplacé révoque toute la famille. |
 | Gateway / realtime | Service qui maintient les connexions WebSocket et pousse les événements. |
-| JWT | JSON Web Token : jeton signé qui prouve l'identité de l'utilisateur, vérifiable sans appeler auth-service. |
-| OAuth 2.0 / OpenID Connect | Protocoles standard qui permettent de se connecter avec un compte existant (ici Google) sans donner son mot de passe à l'application. *(option : Google)* |
+| JWKS | JSON Web Key Set : document publié par auth contenant les clés publiques (identifiées par kid) qui vérifient les JWT. |
+| JWT | JSON Web Token : jeton signé qui prouve l'identité de l'utilisateur, vérifiable sans appeler auth. |
+| OAuth 2.0 / OpenID Connect | Protocoles standard qui permettent de se connecter avec un compte existant (ici Google) sans donner son mot de passe à l'application. |
+| Pub/Sub | Publication / abonnement : un émetteur publie sur un topic, tous les abonnés connectés reçoivent le message, sans stockage (Redis Pub/Sub). |
 | p95 | 95e percentile : 95 % des mesures sont inférieures à cette valeur. |
 | Refresh token | Jeton longue durée qui permet d'obtenir un nouvel access token sans se reconnecter. |
 | Serveur (crew) | Communauté regroupant des membres et des channels. |
-| Tag de clan | Courte étiquette (ex. [NRV]) d'un serveur, affichée à côté du pseudo. |
+| Topic | Canal nommé d'un système Pub/Sub ; ici un topic par serveur (server:{server_id}, messages) et un topic community (retraits de membres, jamais relayé aux clients). |
 
