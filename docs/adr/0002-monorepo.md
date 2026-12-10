@@ -15,15 +15,15 @@ On place tous les services dans le dossier ‘services/’.
 
 ```
 querelle/
-├── docs/            (arc42, adr, user-stories, specs des fonctionnalités conçues)
+├── docs/            (arc42, adr, user-stories)
 ├── frontend/
 ├── services/
     ├──service1
     ├──service2
     └── ...
 
-├── libs/common/     (config, logs JSON, métriques, vérification JWT — partagés)
-├── infra/           (prometheus, grafana, traefik)
+├── libs/common/     (code technique partagé : config, logs JSON…)
+├── infra/           (configuration d'infrastructure)
 └── docker-compose.yml
 ```
 
