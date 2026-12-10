@@ -18,14 +18,13 @@
 | AUTH-01 | En tant que visiteur, je veux me connecter à mon compte de manière sécurisée. | MVP | Sécurité |
 | AUTH-02 | En tant que membre, je veux rester connecté / me reconnecter automatiquement. | MVP | Sécurité, Plateforme |
 | AUTH-03 | En tant que membre, je veux me déconnecter de mon compte. | MVP | Sécurité |
-| AUTH-04 | En tant que membre, je veux modifier mes informations de connexion. | MVP | Sécurité |
 
 ### Compte
 
 | ID | Story | Décision | Fonction |
 |---|---|---|---|
 | ACC-01 | En tant que visiteur, je veux créer un compte. | MVP | Organisation |
-| ACC-02 | En tant que membre, je veux modifier les informations liées à mon compte : pseudo, références, etc. | MVP | Organisation |
+| ACC-02 | En tant que membre, je veux modifier mon pseudo. | MVP | Organisation |
 
 ### Serveurs
 
@@ -36,9 +35,9 @@
 | SRV-03 | En tant que membre, je veux rejoindre un serveur. | MVP | Canaux |
 | SRV-05 | En tant que membre, je veux voir la liste de mes serveurs. | MVP | Canaux |
 | SRV-06 | En tant que membre, je veux voir les membres d’un serveur. | MVP | Canaux |
-| SRV-04 | En tant que membre, je veux quitter un serveur. | MVP | Canaux |
-| SRV-07 | En tant que membre, je veux inviter des gens sur un serveur. | Bonus | Canaux |
-| MOD-01 | En tant qu'admin serveur, je veux exclure temporairement un membre. | MVP | Organisation |
+| SRV-04 | En tant que membre, je veux quitter un serveur (si je suis l'admin, le serveur est supprimé). | MVP | Canaux |
+| SRV-07 | En tant que membre, je veux inviter des gens sur un serveur. | MVP | Canaux |
+| MOD-01 | En tant qu'admin serveur, je veux exclure un membre (il peut revenir avec une nouvelle invitation). | MVP | Organisation |
 | MOD-02 | En tant qu'admin serveur, je veux bannir définitivement un membre. | Bonus | Organisation |
 | MOD-03 | En tant qu'admin serveur, je veux rendre muet temporairement un membre. | Bonus | Organisation |
 
@@ -47,7 +46,7 @@
 | ID | Story | Décision | Fonction |
 |---|---|---|---|
 | CH-01 | En tant qu'admin serveur, je veux ajouter un channel au serveur. | MVP | Organisation |
-| CH-02 | En tant qu'admin serveur, je veux modifier un channel du serveur (sujet/nom, description, règles, etc.). | MVP | Organisation |
+| CH-02 | En tant qu'admin serveur, je veux renommer un channel du serveur. | MVP | Organisation |
 | CH-03 | En tant que membre, je veux voir la liste des channels d’un serveur. | MVP | Canaux |
 | CH-04 | En tant qu'admin serveur, je veux supprimer un channel du serveur. | Bonus | Organisation |
 | CH-05 | En tant que membre, je veux revenir au dernier message vu sur un channel. | Bonus | Historique |
