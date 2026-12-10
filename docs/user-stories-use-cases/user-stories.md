@@ -1,7 +1,7 @@
 # User stories 
 
 ## Users 
-| Appelation | Description |
+| Appellation | Description |
 |---|---|
 | Visiteur / unauthenticated user | N'est pas connecté à l'application |  
 | Membre / User lambda | Utilisateur connecté à son compte de l'application | 
@@ -70,4 +70,4 @@
 
 | ID | Story | Décision | Fonction |
 |---|---|---|---|
-| NOT-01 | En tant que membre, je consulter les notification de mention et retrouver le message original | Bonus | Temps réel |
+| NOT-01 | En tant que membre, je veux consulter les notification de mention et retrouver le message original | Bonus | Temps réel |

@@ -1,5 +1,5 @@
 # Use Cases
-Les fonctionnalitées de l'application
+Les fonctionnalités de l'application
 
 TODO
 

@@ -1,16 +1,16 @@
 # Recherche des besoins
 
 - Le sujet : Une application de messagerie communautaire 
-- Nôtre contexte : Une application faite pour les hooligans, les voyoux qui veullent plus de coordination et de discussion
+- Notre contexte : Une application faite pour les hooligans, les voyous qui veulent plus de coordination et de discussion
 
 ## Pourquoi ce système existe-t-il ? bête à corne 
 
 ![bête à corne](../images/bete-a-corne.drawio.svg)
 
-**Pourquoi le besoin éxiste ?**
+**Pourquoi le besoin existe ?**
 
 - La distance empêche les échanges de vive voix.
-- Les personnes peuvent être indisponnibles, si elles travaillent, dorment, etc.
+- Les personnes peuvent être indisponibles, si elles travaillent, dorment, etc.
 
 **Qu'est-ce qui pourrait le changer le besoin ?**
 
@@ -28,20 +28,20 @@ Fonctions Principales :
 
 Fonction de Contrainte : 
 
-![diagramm pieuvre FC](../images/pieuvre-fc.drawio.svg)
+![diagramme pieuvre FC](../images/pieuvre-fc.drawio.svg)
 
 ### Caractéristiques des fonctions 
 |Fonction |Critère d'évaluation |Niveau | Flexibilité|
 |--- |--- |--- | ---|
-|FP1 Communication|Délais entre l'envoi et la reception d'un message|<1s|basse|
+|FP1 Communication|Délais entre l'envoi et la réception d'un message|<1s|basse|
 |FP1 Communication|Duplication de messages|-|-|
-|FP1 Communication|Ordonnancement temporelle des messages|-|-|
+|FP1 Communication|Ordonnancement temporel des messages|-|-|
 |FP2 Organisation|Délais de mise en effet des changements|<10s|moyenne|
 |FP2 Organisation|Duplication des changements|-|-|
 |FP2 Organisation|Changements non appliqués|-|-|
 |FP3 Authentification|Temps de réponse|<5s|basse|
 |FC1 Authentification lente/indisponible|Latence|<10s|moyenne|
-|FC2 Réglementation|Données personnelles chiffrés pour le stockage|-|-|
+|FC2 Réglementation|Données personnelles chiffrées pour le stockage|-|-|
 |FC2 Réglementation|Communication sécurisées|-|-|
 |FC3 Intércompatibilité|Application web|-|-|
 |FC4 Opérabilité|up time|99%|haute|
