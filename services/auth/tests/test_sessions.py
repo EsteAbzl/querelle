@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -71,9 +72,67 @@ async def test_unknown_token_is_refused(session):
         await rotate(session, "inconnu")
 
 
-async def test_used_token_is_refused(session, user):
+async def use_token_seconds_ago(session, user, seconds):
+    """Ouvre une session, utilise son 1er token, et le date d'il y a `seconds` s."""
     raw_token = await create_session(session, user)
     await rotate(session, raw_token)
+    [used] = [token for token in await stored_tokens(session) if token.used_at]
+    used.used_at = datetime.now(UTC) - timedelta(seconds=seconds)
+    await session.commit()
+    return raw_token
+
+
+async def test_reuse_within_10_seconds_gives_no_new_token(session, user):
+    # Deux onglets : le second envoie le même cookie juste après le premier.
+    raw_token = await use_token_seconds_ago(session, user, 5)
+
+    rotated_user, new_raw_token = await rotate(session, raw_token)
+
+    assert rotated_user.id == user.id
+    assert new_raw_token is None
+    assert len(await stored_tokens(session)) == 2
+
+
+async def test_reuse_after_10_seconds_revokes_the_whole_session(session, user):
+    raw_token = await use_token_seconds_ago(session, user, 11)
+    _, current = await stored_tokens(session)
+
+    with pytest.raises(InvalidRefreshToken):
+        await rotate(session, raw_token)
+
+    await session.refresh(current)
+    assert current.revoked_at is not None
+    assert len(await stored_tokens(session)) == 2
+
+
+async def test_reuse_does_not_touch_other_sessions(session, user):
+    other_session_token = await create_session(session, user)
+    raw_token = await use_token_seconds_ago(session, user, 11)
+
+    with pytest.raises(InvalidRefreshToken):
+        await rotate(session, raw_token)
+
+    await rotate(session, other_session_token)
+
+
+async def test_reuse_is_logged(session, user, caplog):
+    raw_token = await use_token_seconds_ago(session, user, 11)
+
+    with pytest.raises(InvalidRefreshToken):
+        await rotate(session, raw_token)
+
+    [record] = [r for r in caplog.records if r.message == "refresh_token_reuse_detected"]
+    assert record.levelno == logging.WARNING
+    assert record.fields["user_id"] == user.id
+
+
+async def test_revoked_session_stays_revoked_within_10_seconds(session, user):
+    raw_token = await use_token_seconds_ago(session, user, 11)
+    with pytest.raises(InvalidRefreshToken):
+        await rotate(session, raw_token)
+    [used] = [token for token in await stored_tokens(session) if token.used_at]
+    used.used_at = datetime.now(UTC)
+    await session.commit()
 
     with pytest.raises(InvalidRefreshToken):
         await rotate(session, raw_token)
@@ -108,12 +167,11 @@ async def test_simultaneous_rotations_create_a_single_token(engine, session, use
             # Tout le monde se connecte d'abord, sinon les requêtes ne se croisent pas.
             await own_session.connection()
             await start.wait()
-            await rotate(own_session, raw_token)
+            return await rotate(own_session, raw_token)
 
-    results = await asyncio.gather(
-        *(rotate_in_own_session() for _ in range(5)), return_exceptions=True
-    )
+    results = await asyncio.gather(*(rotate_in_own_session() for _ in range(5)))
 
-    assert results.count(None) == 1
-    assert sum(isinstance(result, InvalidRefreshToken) for result in results) == 4
+    # Un seul nouveau token ; les autres sont dans la période de grâce.
+    assert sum(new_raw_token is not None for _, new_raw_token in results) == 1
+
     assert len(await stored_tokens(session)) == 2
