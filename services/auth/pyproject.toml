@@ -1,0 +1,19 @@
+[project]
+name = "querelle-auth"
+version = "0.1.0"
+description = "Service auth : comptes et authentification"
+requires-python = ">=3.12"
+dependencies = ["fastapi", "querelle-common", "uvicorn"]
+
+[dependency-groups]
+dev = ["httpx2", "pytest"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+querelle-common = { path = "../../libs/common", editable = true }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
