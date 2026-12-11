@@ -836,16 +836,19 @@ version = "0.1.0"
 source = { editable = "../../libs/common" }
 dependencies = [
     { name = "fastapi" },
+    { name = "httpx2" },
+    { name = "pyjwt", extra = ["crypto"] },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "fastapi" }]
+requires-dist = [
+    { name = "fastapi" },
+    { name = "httpx2" },
+    { name = "pyjwt", extras = ["crypto"] },
+]
 
 [package.metadata.requires-dev]
-dev = [
-    { name = "httpx2" },
-    { name = "pytest" },
-]
+dev = [{ name = "pytest" }]
 
 [[package]]
 name = "sqlalchemy"
