@@ -1,7 +1,8 @@
 # ADR-0009 — Traefik comme point d'entrée unique
 
 - **Statut** : Proposée  
-- **Date** : 2026-12-09
+- **Date** : 2026-12-09  
+- **Amendée** : 2026-12-11 (ADR-0012 : une seule règle pour chat)
 
 ## Contexte
 
@@ -16,13 +17,12 @@ Sans point d'entrée commun, chaque service est une origine différente : il fau
 | Route | Service |
 | :---- | :---- |
 | `/api/auth/*` | auth |
-| `/api/servers/{sid}/channels/{id}/messages`, `/api/messages/*` | message (règle prioritaire sur la suivante) |
-| `/api/servers/*`, `/api/invites/*`, `/api/channels/{id}` | community |
+| `/api/servers/*`, `/api/invites/*`, `/api/channels/*`, `/api/messages/*` | chat |
 | `/ws` | realtime |
 | `/` (tout le reste) | front (fichiers statiques) |
 | `/internal/*` | **non routé** (réseau Docker interne uniquement) |
 
-- Traefik répartit les requêtes d'un service entre ses instances, sans session collante : les services sont sans état côté connexion, et chaque instance de realtime reçoit par Redis Pub/Sub les événements publiés par n'importe quelle instance de message (ADR-0006). Dans le MVP, chaque service n'a qu'une instance (realtime compris) ; plusieurs en cible.
+- Traefik répartit les requêtes d'un service entre ses instances, sans session collante : les services sont sans état côté connexion, et chaque instance de realtime reçoit par Redis Pub/Sub les événements publiés par n'importe quelle instance de chat (ADR-0006). Dans le MVP, chaque service n'a qu'une instance (realtime compris) ; plusieurs en cible.
 - Traefik applique un rate limiting par IP. **Il ne vérifie pas les JWT** : chaque service le fait (ADR-0008) ; le proxy ne porte pas de logique métier.
 - Traefik ne génère pas de `request_id` : chaque service le crée s'il est absent et le propage (arc42 §8.2).
 - TLS (HTTPS / WSS) n'est pas tranché ici : voir le point ouvert HTTPS / WSS (arc42 §11.2). Traefik est l'endroit où le terminer.
@@ -39,6 +39,5 @@ Sans point d'entrée commun, chaque service est une origine différente : il fau
 - (+) Une seule origine : pas de CORS avec credentials à configurer, contrairement à l'accès direct ; le cookie de refresh (`SameSite=Strict; Path=/api/auth`) est envoyé sans configuration particulière.  
 - (+) Traefik peut exposer ses propres métriques Prometheus (trafic et erreurs à l'entrée), utiles si la supervision est livrée (arc42 §8.2).  
 - (−) Traefik lit le socket Docker (`/var/run/docker.sock`, monté en lecture seule) pour découvrir les conteneurs : accès sensible à l'hôte, à ne pas reproduire en production.  
-- (−) Le conflit de préfixe `/api/servers` entre message et community impose une priorité explicite entre les deux règles.  
 - (−) Derrière Docker Desktop, toutes les requêtes peuvent sembler venir de la même IP : le rate limiting par IP devient alors global.  
 - (−) Point de passage unique : en cible, plusieurs instances derrière un load balancer du fournisseur cloud ou un Ingress Kubernetes.

@@ -1,7 +1,9 @@
 # ADR-0003 — Découpage en 4 services alignés sur les domaines
 
-- **Statut** : Acceptée  
+- **Statut** : Remplacée par [ADR-0012](0012-fusion-chat.md)  
 - **Date** : 2026-12-03
+
+> Conservée comme trace historique : community et message sont fusionnés dans le service chat (ADR-0012).
 
 ## Contexte
 

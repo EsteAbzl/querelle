@@ -20,6 +20,5 @@ Les routes `/internal/*` ne sont accessibles que sur le réseau Docker interne, 
 | Service | Responsabilité |
 | --- | --- |
 | [auth](auth.md) | Connexion Google, comptes et jetons. Ne connaît rien des serveurs. |
-| [community](community.md) | Serveurs, membres, rôles, invitations, channels. Source de vérité des autorisations. |
-| [message](message.md) | Écriture, stockage, historique des messages. |
+| [chat](chat.md) | Serveurs, membres, rôles, invitations, channels et messages. Source de vérité des autorisations. Publie les événements sur `server:{server_id}`. |
 | [realtime](realtime.md) | Ne stocke rien : garde les connexions WebSocket et pousse les événements aux clients. Inclut le protocole WebSocket. |

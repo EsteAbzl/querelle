@@ -4,7 +4,17 @@
 
 > 🚧 **Brouillon**
 
-Ne stocke rien : il garde les connexions WebSocket et pousse les événements aux clients. Il reçoit les événements du service message par Redis Pub/Sub ([ADR-0006](../adr/0006-broker-pub-sub.md)) : abonnement au topic `server:{server_id}` dès qu'un de ses clients s'abonne à ce serveur, désabonnement quand le dernier part. Il s'abonne aussi au topic `community` : à la réception de `member.removed`, il désabonne aussitôt ce membre du serveur ([ADR-0010](../adr/0010-verification-appartenance.md)). Ce topic n'est jamais relayé aux clients.
+Ne stocke rien : il garde les connexions WebSocket et pousse les événements aux clients. Il reçoit les événements publiés par [chat](chat.md) sur Redis Pub/Sub ([ADR-0006](../adr/0006-broker-pub-sub.md)) : abonnement au topic `server:{server_id}` dès qu'un de ses clients s'abonne à ce serveur, désabonnement quand le dernier part.
+
+Traitement des événements reçus sur `server:{server_id}` ([ADR-0010](../adr/0010-verification-appartenance.md)) :
+
+| Type | Traitement |
+| --- | --- |
+| `member.removed` | `{ "op": "unsubscribed", "reason": "removed" }` aux connexions du membre retiré, **puis** relais de l'événement aux autres connexions abonnées (mise à jour de la liste des membres) |
+| `server.deleted` | `{ "op": "unsubscribed", "reason": "removed" }` à toutes les connexions abonnées à ce serveur ; pas de relais |
+| Autres types | Relais `{ "op": "event", "type", "data" }` à toutes les connexions abonnées |
+
+Au `subscribe`, la gateway s'abonne d'abord au topic Redis (confirmé), **puis** vérifie l'appartenance auprès de chat : un retrait publié pendant la vérification est forcément reçu, et annule le `subscribe` en cours.
 
 | Méthode | Route | Remarque |
 | --- | --- | --- |
@@ -22,7 +32,7 @@ Messages JSON avec un champ `op`. Le client n'envoie que des messages de contrô
 // renvoyé avec un token frais avant expiration (sinon fermeture 4002) ;
 // le `sub` doit être le même (sinon fermeture 4004) ; l'appartenance de chaque abonnement est alors revérifiée
 { "op": "auth", "token": "<nouvel_access_token>" }
-// s'abonner à un serveur (appartenance vérifiée auprès de community) ; idempotent
+// s'abonner à un serveur (appartenance vérifiée auprès de chat) ; idempotent
 { "op": "subscribe", "server_id": "..." }
 // se désabonner d'un serveur (le front ne l'affiche plus, ou l'utilisateur l'a quitté) ; idempotent
 { "op": "unsubscribe", "server_id": "..." }
@@ -35,13 +45,21 @@ Avant un `auth` valide, tout autre message ferme la connexion (4001).
 ```jsonc
 // abonnement confirmé : charger l'historique seulement après
 { "op": "subscribed", "server_id": "..." }
-// désabonnement : à la demande du client ("requested"), ou membre exclu / parti ("removed")
+// désabonnement : à la demande du client ("requested"), ou membre exclu / parti / serveur supprimé ("removed")
 { "op": "unsubscribed", "server_id": "...", "reason": "requested" | "removed" }
 // nouveau message (data = le message tel que renvoyé par l'API REST)
 { "op": "event", "type": "message.created",
   "data": { "id", "server_id", "channel_id", "author_id", "author_username", "content", "created_at" } }
 // message supprimé
 { "op": "event", "type": "message.deleted", "data": { "id", "server_id", "channel_id" } }
+// nouveau membre (le front l'ajoute à la liste des membres s'il l'a chargée, dédoublonnage par user_id)
+{ "op": "event", "type": "member.added", "data": { "server_id", "user_id", "username", "role" } }
+// membre parti ou exclu (reçu par les autres membres ; le membre retiré reçoit "unsubscribed")
+{ "op": "event", "type": "member.removed", "data": { "server_id", "user_id" } }
+// nouveau channel (le front l'ajoute à la liste, dédoublonnage par channel_id : l'admin qui l'a créé reçoit aussi la réponse 201)
+{ "op": "event", "type": "channel.created", "data": { "server_id", "channel_id", "name", "created_at" } }
+// channel renommé
+{ "op": "event", "type": "channel.renamed", "data": { "server_id", "channel_id", "name" } }
 // erreur sur une requête du client : la connexion reste ouverte
 { "op": "error", "code": "forbidden" | "unavailable" | "bad_request", "server_id": "..." }
 ```
@@ -49,7 +67,7 @@ Avant un `auth` valide, tout autre message ferme la connexion (4001).
 | Code d'erreur | Cas | Réaction du front |
 | --- | --- | --- |
 | `forbidden` | `subscribe` sur un serveur dont l'utilisateur n'est pas membre | Ne plus afficher ce serveur. |
-| `unavailable` | community ne répond pas (la gateway n'a pas de cache, [ADR-0010](../adr/0010-verification-appartenance.md)) | Réessayer le `subscribe` plus tard (backoff). |
+| `unavailable` | chat ne répond pas (la gateway n'a pas de cache, [ADR-0010](../adr/0010-verification-appartenance.md)) | Réessayer le `subscribe` plus tard (backoff). |
 | `bad_request` | message illisible ou `op` inconnu | Bug côté front : journaliser. |
 
 ### Codes de fermeture

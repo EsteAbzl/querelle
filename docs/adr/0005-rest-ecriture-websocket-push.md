@@ -1,7 +1,8 @@
 # ADR-0005 — REST pour les commandes, WebSocket pour la diffusion
 
 - **Statut** : Proposée  
-- **Date** : 2026-12-09
+- **Date** : 2026-12-09  
+- **Amendée** : 2026-12-11 (ADR-0012 : message est fusionné dans chat)
 
 ## Contexte
 
@@ -21,7 +22,7 @@ Les clients doivent envoyer des messages et recevoir ceux des autres en temps r�
 ## Conséquences
 
 - (+) realtime est **sans état** et sans base : scalabilité et reprise après panne triviales.  
-- (+) message est un service HTTP classique, facile à tester.  
+- (+) chat est un service HTTP classique, facile à tester.  
 - (+) Le canal étant bidirectionnel, il pourrait servir plus tard à des événements éphémères (ex. présence, frappe), jamais à des messages métier persistés.  
 - (−) Deux canaux à gérer côté front (client HTTP \+ client WS).  
 - (−) L'émetteur reçoit son propre message deux fois (réponse 201 \+ événement) → dédoublonnage par `id` côté front.
