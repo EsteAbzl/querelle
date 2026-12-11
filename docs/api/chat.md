@@ -1,0 +1,57 @@
+[← Contrat d'API](README.md)
+
+# chat
+
+> 🚧 **Brouillon**
+
+Serveurs, membres, rôles, invitations, channels **et** messages. Source de vérité des autorisations ([ADR-0012](../adr/0012-fusion-chat.md)).
+
+L'appartenance (et, pour les routes d'un channel, le fait que le channel appartient bien au serveur) est vérifiée localement, dans la même transaction que l'opération : sinon 403 / 404. Le `server_id` est donné par l'URL ([ADR-0010](../adr/0010-verification-appartenance.md)).
+
+## Événements publiés
+
+Après chaque écriture (commit), chat publie sur le topic Redis `server:{server_id}` ([ADR-0006](../adr/0006-broker-pub-sub.md)). Un échec de publication ne fait pas échouer la requête.
+
+| Type | Quand | `data` | Reçu par les clients |
+| --- | --- | --- | --- |
+| `message.created` | Envoi d'un message | le message tel que renvoyé par l'API | Oui |
+| `message.deleted` | Suppression d'un message | `id`, `server_id`, `channel_id` | Oui |
+| `channel.created` | Ajout d'un channel (rien pour `general`, créé avec le serveur) | `server_id`, `channel_id`, `name`, `created_at` | Oui |
+| `channel.renamed` | Renommage d'un channel | `server_id`, `channel_id`, `name` | Oui |
+| `member.added` | Un membre rejoint le serveur (pas pour un second `join`) | `server_id`, `user_id`, `username`, `role` | Oui |
+| `member.removed` | Exclusion ou départ d'un membre | `server_id`, `user_id` | Oui pour les autres membres ; le membre retiré reçoit `unsubscribed` ([realtime](realtime.md)) |
+| `server.deleted` | Départ de l'admin (suppression du serveur) | `server_id` | Non : tous les abonnés reçoivent `unsubscribed` |
+
+## Serveurs, membres, invitations
+
+| Méthode | Route | Remarque |
+| --- | --- | --- |
+| POST | `/api/servers` | Le créateur devient l'unique `admin` du serveur (pas de nomination d'autres admins dans le MVP) ; un channel `general` est créé |
+| GET | `/api/servers` (mes serveurs) | — |
+| GET | `/api/servers/{id}/members` | — |
+| DELETE | `/api/servers/{id}/members/me` | Quitter le serveur (SRV-04) ; publie `member.removed`. Si c'est l'admin, le serveur est supprimé (channels, invitations, appartenances **et messages**) et `server.deleted` est publié |
+| POST | `/api/servers/{id}/invites` | Génère un code d'invitation |
+| POST | `/api/invites/{code}/join` | Rejoindre un serveur avec un code ; publie `member.added` |
+| DELETE | `/api/servers/{id}/members/{user_id}` | Exclure un membre (MOD-01, admin) ; publie `member.removed` ; il peut revenir avec une nouvelle invitation |
+
+## Channels
+
+| Méthode | Route | Remarque |
+| --- | --- | --- |
+| POST | `/api/servers/{id}/channels` | Ajouter un channel (CH-01, admin) ; publie `channel.created` |
+| GET | `/api/servers/{id}/channels` | — |
+| PATCH | `/api/channels/{id}` | Renommer un channel (CH-02, admin) ; publie `channel.renamed` |
+
+## Messages
+
+| Méthode | Route | Remarque |
+| --- | --- | --- |
+| POST | `/api/servers/{sid}/channels/{id}/messages` | Publie `message.created` |
+| GET | `/api/servers/{sid}/channels/{id}/messages ?before={msg_id} \| ?after={msg_id} &limit=50` | requis par le rattrapage [§6.2](../arc42/arc42-draft.md#62-connexion--reconnexion-websocket-et-rattrapage) |
+| DELETE | `/api/messages/{id}` | Auteur du message (MSG-05) ou `admin` du serveur (MOD-04) ; publie `message.deleted` |
+
+## Route interne (appelée par realtime)
+
+| Méthode | Route | Remarque |
+| --- | --- | --- |
+| GET | `/internal/servers/{id}/members/{user_id}` `?channel_id={channel_id}` | Appartenance + rôle (`admin` ou `user`) ; 403 si non-membre. Avec `channel_id`, vérifie aussi que le channel appartient au serveur (404 sinon) |

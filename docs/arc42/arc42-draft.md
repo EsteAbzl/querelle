@@ -118,13 +118,13 @@ L'admin serveur hérite de tous les cas d'utilisation du membre et y ajoute la m
 
 | Problème | Décision | ADR |
 | --- | --- | --- |
-| Découpage | 4 services alignés sur les domaines : auth, community (serveurs, membres, channels, rôles), message, realtime (WebSocket). | [ADR-0003](../adr/0003-decoupage-services.md) |
+| Découpage | 3 services alignés sur les domaines : auth, chat (serveurs, membres, rôles, channels, messages ; deux modules séparés par une frontière interne), realtime (WebSocket). | [ADR-0012](../adr/0012-fusion-chat.md) |
 | Communication client | REST pour écrire/lire, WebSocket uniquement pour pousser les événements vers le client (aucun message métier sur la WebSocket). | [ADR-0005](../adr/0005-rest-ecriture-websocket-push.md) |
-| Diffusion temps réel | message publie les événements sur Redis Pub/Sub (topic `server:{server_id}`) ; chaque instance de realtime s'abonne aux serveurs de ses clients. Événements durables (NATS JetStream ou Kafka) seulement quand de nouveaux consommateurs en auront besoin ([§8.4](#84-passage-à-léchelle-conçu)). | [ADR-0006](../adr/0006-broker-pub-sub.md) |
-| Autorisation entre services | message et realtime vérifient l'appartenance auprès de community (route interne, `server_id` dans l'URL, cache 30 s dans message seulement, refus si community est indisponible) ; community publie `member.removed` sur le topic Redis `community` pour couper l'accès d'un membre retiré. | [ADR-0010](../adr/0010-verification-appartenance.md) |
+| Diffusion temps réel | chat publie les événements sur Redis Pub/Sub, un topic par serveur `server:{server_id}` (messages, channels, arrivées et départs de membres, suppression du serveur) ; chaque instance de realtime s'abonne aux serveurs de ses clients. Événements durables (NATS JetStream ou Kafka) seulement quand de nouveaux consommateurs en auront besoin ([§8.4](#84-passage-à-léchelle-conçu)). | [ADR-0006](../adr/0006-broker-pub-sub.md) |
+| Autorisation | chat vérifie l'appartenance localement (requête SQL dans la même transaction). realtime la vérifie auprès de chat (route interne, sans cache) à chaque `subscribe` ; `member.removed` et `server.deleted`, publiés sur `server:{server_id}`, désabonnent aussitôt les membres retirés. | [ADR-0010](../adr/0010-verification-appartenance.md) |
 | Point d'entrée | Traefik comme point d'entrée unique : seul port publié, même origine pour le front et l'API, répartition de charge entre les instances. | [ADR-0009](../adr/0009-reverse-proxy-traefik.md) |
 | Front | Vue (SPA en TypeScript, build Vite), choisi pour sa simplicité. | [ADR-0011](../adr/0011-front-vue-typescript.md) |
-| Persistance | PostgreSQL, une base par service (1 instance, 3 bases dans le MVP). | [ADR-0007](../adr/0007-postgresql-base-par-service.md) |
+| Persistance | PostgreSQL, une base par service (1 instance, 2 bases dans le MVP : `auth_db`, `chat_db`). | [ADR-0007](../adr/0007-postgresql-base-par-service.md) |
 | Authentification | Connexion avec Google (OAuth 2.0), Google vérifiant l'identité (plus une connexion de démo, désactivée par défaut, pour les tests) ; puis auth émet son propre JWT RS256 court (15 min) + refresh token rotatif. Chaque service vérifie le JWT localement avec la clé publique. | [ADR-0008](../adr/0008-authentification-jwt.md) |
 | Identifiants de messages | Identifiants triables dans le temps (UUIDv7, générés par PostgreSQL 18) → pagination par curseur. | [ADR-0007](../adr/0007-postgresql-base-par-service.md) |
 
@@ -142,42 +142,51 @@ flowchart TB
     front["Front web<br/>SPA"]
     traefik["Traefik<br/>reverse proxy"]
     auth["auth"]
-    message["message"]
+    chat["chat<br/><small>module community · module messages</small>"]
     realtime["realtime"]
-    community["community"]
     google(["Google"])
     auth_db[("PostgreSQL<br/>auth_db")]
-    message_db[("PostgreSQL<br/>message_db")]
-    community_db[("PostgreSQL<br/>community_db")]
+    chat_db[("PostgreSQL<br/>chat_db")]
     redis[("Redis<br/>Pub/Sub")]
 
     front -- "HTTPS ⟷ HTTP" --> traefik
     front -- "WSS ⟷ WS /ws" --> traefik
     traefik -- "/api/auth/*" --> auth
-    traefik -- "/api/servers/{sid}/channels/{id}/messages<br/>/api/messages/*" --> message
-    traefik -- "/api/servers/*, /api/invites/*<br/>/api/channels/{id}" --> community
+    traefik -- "/api/servers/*, /api/invites/*<br/>/api/channels/*, /api/messages/*" --> chat
     traefik -- "/ws" --> realtime
 
     auth -- "OAuth 2.0<br/>échange du code" --> google
     auth --> auth_db
-    message --> message_db
-    message -- "PUBLISH server:{id}" --> redis
+    chat --> chat_db
+    chat -- "PUBLISH server:{id}<br/>(message.created, message.deleted,<br/>member.added, member.removed, server.deleted,<br/>channel.created, channel.renamed)" --> redis
     realtime -- "SUBSCRIBE server:{id}" --> redis
-    community -- "PUBLISH community<br/>(member.removed)" --> redis
-    message -- "SUBSCRIBE community" --> redis
-    realtime -- "SUBSCRIBE community" --> redis
-    message -- "vérifie appartenance<br/>(HTTP, cache 30 s)" --> community
-    realtime -- "vérifie appartenance<br/>(HTTP, sans cache)" --> community
-    community --> community_db
+    realtime -- "vérifie appartenance<br/>(HTTP, sans cache)" --> chat
 ```
 
 *Figure 3 — Vue en briques (containers)*
 
-Le front passe par Traefik, seul point d'entrée ([ADR-0009](../adr/0009-reverse-proxy-traefik.md)) : il route chaque préfixe vers le bon service et répartit la charge entre ses instances. Les routes /internal/* ne sont pas routées : elles ne sont accessibles que sur le réseau Docker interne, jamais depuis le navigateur.
+Le front passe par Traefik, seul point d'entrée ([ADR-0009](../adr/0009-reverse-proxy-traefik.md)) : il route chaque préfixe vers le bon service et répartit la charge entre ses instances. Une seule règle couvre chat : il n'y a plus de conflit de préfixe sur `/api/servers`. Les routes /internal/* ne sont pas routées : elles ne sont accessibles que sur le réseau Docker interne, jamais depuis le navigateur.
+
+chat ne fait **aucun appel synchrone** à un autre service : l'appartenance est vérifiée par une requête SQL locale, dans la même transaction que l'écriture. Seul realtime appelle chat (route interne, au `subscribe` et à chaque nouvelle authentification sur la WebSocket). Redis ne porte qu'un type de topic, `server:{id}` : il transporte les messages **et** les révocations, qui arrivent ainsi uniquement aux instances de realtime concernées, dans l'ordre où chat les a publiés.
 
 ## 5.1. Responsabilités et API
 
-Le contrat d'API (routes par service et protocole WebSocket) est dans [docs/api](../api/README.md).
+| Service | Responsabilité | Dépend de |
+| --- | --- | --- |
+| auth | Connexion Google, comptes et jetons. Ne connaît rien des serveurs. | Google, `auth_db` |
+| chat | Serveurs, membres, rôles, invitations, channels **et** messages (écriture, stockage, historique). Source de vérité des autorisations. Publie sur `server:{id}` les événements de message, de channels et de membres (`member.added`, `member.removed`), et `server.deleted`. | `chat_db`, Redis (publication seulement) |
+| realtime | Ne stocke rien : garde les connexions WebSocket et pousse les événements aux clients. | Redis (abonnement), chat (route interne) |
+
+chat est découpé en deux modules :
+
+| Module | Contenu | Règle |
+| --- | --- | --- |
+| `community` | Serveurs, appartenances, rôles, invitations, channels, route interne | — |
+| `messages` | Écriture, historique, suppression | N'accède aux appartenances que par une seule fonction, `membership.get_role(server_id, user_id, channel_id)` ; n'importe rien du module `community` |
+
+Cette frontière permet de ressortir `messages` en service séparé si son volume l'exige ([§8.4](#84-passage-à-léchelle-conçu)) : `get_role` deviendrait alors un appel HTTP ou une lecture dans une copie locale des appartenances.
+
+Le contrat d'API public est inchangé (mêmes routes, mêmes corps) ; il est décrit dans [docs/api](../api/README.md) ([chat](../api/chat.md), [realtime](../api/realtime.md)).
 
 ## 5.2. Modèle de données (MVP)
 
@@ -200,32 +209,31 @@ erDiagram
         timestamp revoked_at
     }
 
-    %% community_db
+    %% chat_db
     SERVER {
         uuid id PK
         string name
     }
     MEMBERSHIP {
-        uuid server_id PK
+        uuid server_id PK, FK
         uuid user_id PK
+        string username "copié du JWT"
         string role "admin ou user"
     }
     CHANNEL {
         uuid id PK
-        uuid server_id
+        uuid server_id FK
         string name
     }
     INVITE {
         string code PK
-        uuid server_id
+        uuid server_id FK
         timestamp expires_at
     }
-
-    %% message_db
     MESSAGE {
         uuid id PK "UUIDv7"
-        uuid channel_id
-        uuid server_id
+        uuid channel_id FK "(channel_id, server_id)"
+        uuid server_id FK "(channel_id, server_id)"
         uuid author_id
         string author_username "copié du JWT"
         string content
@@ -242,12 +250,18 @@ erDiagram
 
 *Figure 4 — Modèle de données (MVP)*
 
-Chaque refresh token appartient à une famille (une session) : il est remplacé à chaque utilisation (used_at), et la réutilisation d'un token déjà utilisé révoque toute la famille, sauf dans les 10 s qui suivent sa rotation (plusieurs onglets) (ADR-0008). Les messages sont indexés par (channel_id, id DESC) pour l'historique paginé (ADR-0007).
+Chaque refresh token appartient à une famille (une session) : il est remplacé à chaque utilisation (used_at), et la réutilisation d'un token déjà utilisé révoque toute la famille, sauf dans les 10 s qui suivent sa rotation (plusieurs onglets) ([ADR-0008](../adr/0008-authentification-jwt.md)). Les messages sont indexés par (channel_id, id DESC) pour l'historique paginé ([ADR-0007](../adr/0007-postgresql-base-par-service.md)).
 
-Deux rôles par serveur, stockés dans MEMBERSHIP.role : admin (modération du serveur) et user (membre). Le créateur d'un serveur en devient admin ; c'est le seul admin du serveur : le MVP ne permet pas de nommer d'autres admins. Si l'admin quitte le serveur, le serveur est supprimé.
+Deux rôles par serveur, stockés dans MEMBERSHIP.role : admin (modération du serveur) et user (membre). Le créateur d'un serveur en devient admin ; c'est le seul admin du serveur (index unique partiel) : le MVP ne permet pas de nommer d'autres admins. Si l'admin quitte le serveur, le serveur est supprimé.
 
-USER vit dans auth_db, SERVER / MEMBERSHIP / CHANNEL / INVITE dans community_db, MESSAGE dans message_db. Pas de clé étrangère entre bases : les identifiants sont des références logiques. USER ne garde que l'identifiant Google (google_sub, ou demo:<uuid> pour un compte de démo) et le pseudo choisi : ni nom réel, ni mot de passe.
+USER vit dans auth_db ; SERVER, MEMBERSHIP, CHANNEL, INVITE et MESSAGE vivent dans chat_db. Entre les deux bases, pas de clé étrangère : user_id et author_id sont des références logiques. **Dans chat_db, les clés étrangères sont réelles** :
 
+* MESSAGE référence le couple (CHANNEL.id, CHANNEL.server_id) : la base garantit qu'un message est dans un channel de son propre serveur.
+* Toutes les clés vers SERVER sont en ON DELETE CASCADE : supprimer un serveur supprime ses appartenances, invitations, channels **et messages** dans la même transaction. Il n'y a plus de messages orphelins à purger.
+
+MEMBERSHIP.username et MESSAGE.author_username sont copiés du JWT pour afficher les membres et l'historique sans appeler auth. Un pseudo modifié (ACC-02) n'est pas répercuté sur les messages déjà écrits ; dans MEMBERSHIP, il est mis à jour quand l'utilisateur recharge ses serveurs.
+
+USER ne garde que l'identifiant Google (google_sub, ou demo:<uuid> pour un compte de démo) et le pseudo choisi : ni nom réel, ni mot de passe.
 
 ---
 
@@ -261,19 +275,17 @@ USER vit dans auth_db, SERVER / MEMBERSHIP / CHANNEL / INVITE dans community_db,
 sequenceDiagram
     autonumber
     participant alice as Front Alice
-    participant message as message
-    participant community as community
-    participant db as message_db
+    participant chat as chat
+    participant db as chat_db
     participant redis as Redis
     participant realtime as realtime
     participant bob as Front Bob
 
-    alice->>message: POST /api/servers/{sid}/channels/{id}/messages
-    message->>community: Alice membre de sid, channel dans sid ? (cache 30 s)
-    community-->>message: oui
-    message->>db: INSERT (id UUIDv7)
-    message-->>alice: 201 Created
-    message-)redis: PUBLISH server:{sid} message.created
+    alice->>chat: POST /api/servers/{sid}/channels/{id}/messages
+    chat->>db: BEGIN ; Alice membre de sid, channel dans sid ? (requête locale)
+    chat->>db: INSERT (id UUIDv7) ; COMMIT
+    chat-->>alice: 201 Created
+    chat-)redis: PUBLISH server:{sid} message.created
     redis-)realtime: événement (instances abonnées)
     realtime-)bob: op: event, message.created
 ```
@@ -281,6 +293,8 @@ sequenceDiagram
 *Figure 5 — Envoi et réception d'un message*
 
 Points à défendre :
+
+* Aucun appel à un autre service sur le chemin d'écriture : l'appartenance est vérifiée par chat dans la même transaction que l'insertion ([ADR-0012](../adr/0012-fusion-chat.md)).
 
 * La réponse 201 n'attend pas la diffusion : l'écriture en base est la source de vérité, la diffusion est « au mieux ». L'événement est publié après le commit ; un échec de publication ne fait pas échouer la requête.
 
@@ -292,9 +306,9 @@ Points à défendre :
 
 1. Le front ouvre /ws et envoie {op: auth} → realtime valide le JWT localement.
 
-2. Pour chaque serveur affiché, {op: subscribe, server_id} → la gateway vérifie l'appartenance auprès de community, puis s'abonne au topic Redis server:{server_id} si aucun de ses clients ne l'était déjà (désabonnement quand le dernier part), et confirme ({op: subscribed}). Ensuite seulement, le front charge l'historique et dédoublonne par id.
+2. Pour chaque serveur affiché, {op: subscribe, server_id} → la gateway s'abonne au topic Redis server:{server_id} si aucun de ses clients ne l'était déjà (désabonnement quand le dernier part) et attend la confirmation, **puis** vérifie l'appartenance auprès de chat, et confirme ({op: subscribed}). Dans cet ordre, un retrait publié pendant la vérification est forcément reçu ([ADR-0010](../adr/0010-verification-appartenance.md)). Ensuite seulement, le front charge l'historique et dédoublonne par id.
 
-3. Avant l'expiration de l'access token (15 min), le front obtient un token frais (POST /api/auth/refresh) et renvoie {op: auth} sur la même connexion ; la gateway revérifie alors l'appartenance de chaque abonnement et désabonne le client des serveurs qu'il a quittés ou dont il a été exclu (filet de sécurité : normalement, l'événement member.removed l'a déjà désabonné, [ADR-0010](../adr/0010-verification-appartenance.md)). Sans renouvellement, la gateway ferme la connexion.
+3. Avant l'expiration de l'access token (15 min), le front obtient un token frais (POST /api/auth/refresh) et renvoie {op: auth} sur la même connexion ; la gateway revérifie alors l'appartenance de chaque abonnement et désabonne le client des serveurs qu'il a quittés ou dont il a été exclu (filet de sécurité : normalement, l'événement member.removed ou server.deleted l'a déjà désabonné, [ADR-0010](../adr/0010-verification-appartenance.md)). Sans renouvellement, la gateway ferme la connexion.
 
 4. Après une reconnexion (backoff exponentiel), et à chaque ouverture d'un channel, le front appelle GET /api/servers/{sid}/channels/{id}/messages?after={dernier_id_reçu} pour combler le trou.
 
@@ -343,7 +357,7 @@ sequenceDiagram
 
 ## 7.1. MVP (rendu et démo)
 
-docker compose up lance, en une seule instance chacun : traefik, front, auth, community, message, realtime, postgres 18 (1 instance, 3 bases) et redis (Pub/Sub, non exposé).
+docker compose up lance, en une seule instance chacun : traefik, front, auth, chat, realtime, postgres 18 (1 instance, 2 bases) et redis (Pub/Sub, non exposé).
 
 Configuration par variables d'environnement (.env.example fourni), aucun secret commité. La clé privée JWT n'est fournie qu'à auth. Les identifiants du client OAuth Google (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET) vont dans .env ; le README explique comment les créer. AUTH_DEMO_LOGIN=true active la connexion de démo, qui ne demande ni compte Google ni client OAuth (désactivée par défaut). Sans GOOGLE_CLIENT_ID, auth démarre quand même ; seule la connexion Google est indisponible.
 
@@ -362,12 +376,10 @@ flowchart LR
                 front["«container» front :3000<br/><small>serveur web statique (build du front)</small>"]
                 auth["«container» auth :8001<br/><small>FastAPI · OAuth, JWT RS256</small>"]
                 realtime["«container» realtime :8004<br/><small>FastAPI · WebSocket, sans état</small>"]
-                community["«container» community :8002<br/><small>FastAPI · serveurs, membres, channels</small>"]
-                message["«container» message :8003<br/><small>FastAPI · messages, historique</small>"]
+                chat["«container» chat :8002<br/><small>FastAPI · serveurs, membres, channels, messages</small>"]
                 subgraph pg["«container» postgres — 1 instance, port 5432 non publié"]
                     auth_db[("auth_db")]
-                    community_db[("community_db")]
-                    message_db[("message_db")]
+                    chat_db[("chat_db")]
                 end
                 redis[("«container» redis<br/><small>Pub/Sub, port 6379 non publié</small>")]
                 env[/"«file» .env (non commité)<br/><small>GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, clés JWT…</small>"/]
@@ -381,23 +393,17 @@ flowchart LR
     spa -- "HTTPS ⟷ HTTP (front, REST)<br/>+ WSS ⟷ WS" --> traefik
     traefik -- "/" --> front
     traefik -- "/api/auth/*" --> auth
-    traefik -- "/api/servers/*, /api/invites/*, /api/channels/{id}" --> community
-    traefik -- "/api/servers/…/messages, /api/messages/*" --> message
+    traefik -- "/api/servers/*, /api/invites/*, /api/channels/*, /api/messages/*" --> chat
     traefik -- "/ws" --> realtime
     spa -. "redirection du navigateur vers Google (consentement)" .-> google
 
     auth -- "HTTPS (vérification du jeton Google)" --> google
-    realtime -- "/internal appartenance" --> community
-    message -- "/internal appartenance" --> community
-    message -- "PUBLISH server:{id}" --> redis
+    realtime -- "/internal appartenance" --> chat
+    chat -- "PUBLISH server:{id}" --> redis
     realtime -- "SUBSCRIBE server:{id}" --> redis
-    community -- "PUBLISH community" --> redis
-    message -- "SUBSCRIBE community" --> redis
-    realtime -- "SUBSCRIBE community" --> redis
 
     auth --> auth_db
-    community --> community_db
-    message --> message_db
+    chat --> chat_db
     pg --- volume
     env -.- auth
 
@@ -414,6 +420,7 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 | Élément | Cible |
 | --- | --- |
 | PostgreSQL | Instance managée par service, primaire + réplique en lecture (historique servi par les répliques). |
+| chat | Plusieurs instances derrière Traefik ; ressortir le module `messages` en service quand son volume l'exige ([§8.4](#84-passage-à-léchelle-conçu)). |
 | Temps réel | Plusieurs instances de realtime reliées par Redis Pub/Sub (Redis répliqué ou managé), sans changement de code. |
 | Entrée | Load balancer avec support WebSocket ; pas de sticky session nécessaire (gateway sans état). |
 | Supervision | Prometheus + Grafana pour suivre latence, trafic, erreurs et saturation (conçu ⟷ livré dans le MVP). |
@@ -441,7 +448,7 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 
 * Connexion de démo (POST /api/auth/demo/login) : crée un compte sans passer par Google ; uniquement si AUTH_DEMO_LOGIN=true, désactivée par défaut et jamais en production ; avertissement journalisé au démarrage.
 
-* Les rôles ne sont pas dans le JWT : ils sont vérifiés auprès de community.
+* Les rôles ne sont pas dans le JWT : chat les lit dans sa base ; realtime les demande à chat.
 
 * Autorisation dans chaque service : défense en profondeur.
 
@@ -461,7 +468,7 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 
 * Redis indisponible : les messages sont toujours enregistrés (201), seule la diffusion est interrompue ; la gateway ferme les WebSockets et les clients rattrapent par l'historique ([§6.2](#62-connexion--reconnexion-websocket-et-rattrapage)).
 
-* Cache de l'appartenance (30 s) dans message : community brièvement indisponible ≠ messagerie indisponible. Si community est indisponible et que l'entrée a expiré : refus (503), on n'autorise jamais à partir d'une information périmée. Au retrait d'un membre (exclusion, départ, suppression du serveur), community publie member.removed sur le topic Redis community : message vide l'entrée du cache, realtime désabonne le membre. Si l'événement est perdu, l'entrée expire au plus 30 s plus tard. realtime n'a pas de cache : il interroge community à chaque subscribe et à chaque nouvelle authentification, et refuse le subscribe si community ne répond pas ([ADR-0010](../adr/0010-verification-appartenance.md)).
+* Appartenance : chat la vérifie localement, dans la même transaction que l'écriture ; un membre retiré est refusé dès la requête suivante. realtime n'a pas de cache : il interroge chat à chaque subscribe et à chaque nouvelle authentification, et refuse le subscribe si chat ne répond pas (les abonnements existants continuent). Au retrait d'un membre, chat publie member.removed (ou server.deleted à la suppression du serveur) sur server:{server_id} : realtime désabonne aussitôt les membres concernés. Si l'événement est perdu, la revérification à chaque authentification sur la WebSocket les désabonne au plus 15 min plus tard ([ADR-0010](../adr/0010-verification-appartenance.md)).
 
 ## 8.4. Passage à l'échelle (conçu)
 
@@ -470,8 +477,8 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 | Nombre de connexions WebSocket | Plusieurs instances de realtime, chacune abonnée sur Redis Pub/Sub aux serveurs de ses clients : aucun changement de code ([ADR-0006](../adr/0006-broker-pub-sub.md)). |
 | Volume de messages en base | Index (channel_id, id DESC), puis partitionnement par channel_id. À très grande échelle : Cassandra / ScyllaDB partitionné par channel ([ADR-0007](../adr/0007-postgresql-base-par-service.md)). |
 | Lecture de l'historique | Répliques en lecture + cache des derniers messages par channel. |
-| Couplage message → community | Copie locale des appartenances, mise à jour par événements, au lieu d'un appel HTTP. |
-| Nouveaux consommateurs d'événements (purge à la suppression d'un serveur, mentions, notifications, classement) | Événements durables et rejouables : NATS JetStream ou Kafka (nouvelle ADR) ; Redis Pub/Sub reste pour le fan-out éphémère. |
+| Volume de messages dans chat | Ressortir le module `messages` en service (frontière `membership.get_role`, [ADR-0012](../adr/0012-fusion-chat.md)), avec une copie locale des appartenances mise à jour par événements, puis changer son stockage si besoin. |
+| Nouveaux consommateurs d'événements (mentions, notifications, classement) | Événements durables et rejouables : NATS JetStream ou Kafka (nouvelle ADR) ; Redis Pub/Sub reste pour le fan-out éphémère. |
 
 ## 8.5. Qualité du code
 
@@ -490,15 +497,16 @@ Les ADR sont dans le dossier [adr/](../adr/README.md). Récapitulatif :
 | --- | --- | --- |
 | [0001](../adr/0001-utiliser-des-adr.md) | Consigner les décisions dans des ADR | Acceptée |
 | [0002](../adr/0002-monorepo.md) | Monorepo (front + microservices) | Acceptée |
-| [0003](../adr/0003-decoupage-services.md) | Découpage en 4 services | Acceptée |
+| [0003](../adr/0003-decoupage-services.md) | Découpage en 4 services | Remplacée par 0012 |
 | [0004](../adr/0004-python-fastapi.md) | Back en Python / FastAPI | Acceptée |
 | [0005](../adr/0005-rest-ecriture-websocket-push.md) | REST pour les commandes, WebSocket pour la diffusion | Proposée |
 | [0006](../adr/0006-broker-pub-sub.md) | Redis Pub/Sub pour la diffusion temps réel | Proposée |
 | [0007](../adr/0007-postgresql-base-par-service.md) | PostgreSQL, une base par service | Proposée |
 | [0008](../adr/0008-authentification-jwt.md) | Connexion Google, JWT RS256 court + refresh token rotatif | Proposée |
 | [0009](../adr/0009-reverse-proxy-traefik.md) | Traefik comme point d'entrée unique | Proposée |
-| [0010](../adr/0010-verification-appartenance.md) | Vérification d'appartenance : route interne, cache 30 s, member.removed | Proposée |
+| [0010](../adr/0010-verification-appartenance.md) | Vérification d'appartenance par realtime : route interne, member.removed | Proposée |
 | [0011](../adr/0011-front-vue-typescript.md) | Vue pour le front | Proposée |
+| [0012](../adr/0012-fusion-chat.md) | Fusion de community et message en un service chat | Proposée |
 
 Les choix encore non tranchés sont listés en [§11.2](#112-points-ouverts) ; ils feront l'objet d'une ADR une fois décidés.
 
@@ -511,8 +519,8 @@ Les choix encore non tranchés sont listés en [§11.2](#112-points-ouverts) ; i
 | --- | --- | --- | --- | --- |
 | QS-1 | Performance | 100 utilisateurs envoient 1 msg/s chacun | Les messages sont reçus par les abonnés | p95 bout-en-bout < 500 ms |
 | QS-2 | Disponibilité | Redémarrage du service realtime | Les clients se reconnectent et rattrapent | 0 message perdu, reconnexion < 5 s |
-| QS-3 | Disponibilité | community indisponible 20 s | Les membres dont l'appartenance est en cache continuent à écrire jusqu'à son expiration | 0 erreur tant que l'entrée est valide ; 503 au plus 30 s après le début de la panne |
-| QS-4 | Sécurité | Un non-membre poste dans un channel | Refus | 403 immédiat ; membre exclu : 403 dès réception de member.removed, au plus 30 s si l'événement est perdu ; événement journalisé |
+| QS-3 | Disponibilité | Redémarrage du service chat | Les écritures échouent pendant le redémarrage, puis reprennent ; le temps réel déjà établi continue | Reprise < 5 s ; aucun message déjà acquitté (201) perdu |
+| QS-4 | Sécurité | Un non-membre ou un membre exclu poste dans un channel | Refus | 403 immédiat dans tous les cas ; membre exclu désabonné du temps réel dès réception de member.removed, au plus 15 min si l'événement est perdu ; événement journalisé |
 | QS-5 | Portabilité | Une personne extérieure clone le dépôt | Le projet tourne | docker compose up + README, < 10 min |
 
 Idéalement, QS-1 et QS-2 sont démontrés (script de charge k6/Locust + docker restart du service realtime pendant la démo).
@@ -533,6 +541,7 @@ Idéalement, QS-1 et QS-2 sont démontrés (script de charge k6/Locust + docker 
 | PostgreSQL unique dans le MVP | Panne de toutes les données | Volume persistant ; primaire + répliques par service en cible ([§7.2](#72-cible-conçue-non-réalisée)). |
 | Fuite de la clé privée JWT | Tokens forgés pour n'importe quel utilisateur | Clé uniquement dans auth, lue depuis .env / secret, jamais commitée ; rotation via kid. |
 | Dépendance au service d'authentification Google | Connexion impossible si Google est indisponible ou si le client OAuth n'est pas configuré | Lancement du service auth en mode demo qui permet de se connecter en contournant l'authentification Google (AUTH_DEMO_LOGIN=true, ADR-0008).  |
+| chat concentre le trafic des serveurs et des messages | Une surcharge des messages ralentit aussi la gestion des serveurs et la route interne appelée par realtime | Plusieurs instances de chat en cible ; frontière interne pour ressortir `messages` ([ADR-0012](../adr/0012-fusion-chat.md)). |
 | « Bus factor » : chacun doit savoir répondre sur tout | Mauvaise note individuelle | Revue croisée des PR. |
 
 ## 11.2. Points ouverts
@@ -553,6 +562,7 @@ Incohérences connues entre les documents, non tranchées. Les options sont écr
 | --- | --- |
 | ADR | Architecture Decision Record : fiche courte qui consigne une décision, son contexte et ses conséquences. |
 | Channel | Fil de discussion textuel dans un serveur. |
+| chat | Service qui regroupe serveurs, membres, rôles, invitations, channels et messages ; source de vérité des autorisations ([ADR-0012](../adr/0012-fusion-chat.md)). |
 | Famille de refresh tokens | Suite des refresh tokens d'une même session ; réutiliser un token déjà remplacé révoque toute la famille. |
 | Gateway / realtime | Service qui maintient les connexions WebSocket et pousse les événements. |
 | JWKS | JSON Web Key Set : document publié par auth contenant les clés publiques (identifiées par kid) qui vérifient les JWT. |
@@ -562,5 +572,5 @@ Incohérences connues entre les documents, non tranchées. Les options sont écr
 | p95 | 95e percentile : 95 % des mesures sont inférieures à cette valeur. |
 | Refresh token | Jeton longue durée qui permet d'obtenir un nouvel access token sans se reconnecter. |
 | Serveur (crew) | Communauté regroupant des membres et des channels. |
-| Topic | Canal nommé d'un système Pub/Sub ; ici un topic par serveur (server:{server_id}, messages) et un topic community (retraits de membres, jamais relayé aux clients). |
+| Topic | Canal nommé d'un système Pub/Sub ; ici un topic par serveur (server:{server_id}), qui porte les messages, les channels créés ou renommés, les arrivées et départs de membres et la suppression du serveur. |
 

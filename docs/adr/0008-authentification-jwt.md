@@ -2,10 +2,11 @@
 
 - **Statut** : Proposée
 - **Date** : 2026-12-09
+- **Amendée** : 2026-12-11 (ADR-0012 : rôles vérifiés par chat)
 
 ## Contexte
 
-Il faut savoir qui est l'utilisateur sans que l'équipe gère de mots de passe en 12 jours. Ensuite, chaque requête (et chaque connexion WebSocket) doit être authentifiée par 4 services ; appeler auth à chaque requête en ferait un goulot et un point de panne unique. Les utilisateurs veulent rester connectés (AUTH-02) et pouvoir se déconnecter (AUTH-03).
+Il faut savoir qui est l'utilisateur sans que l'équipe gère de mots de passe en 12 jours. Ensuite, chaque requête (et chaque connexion WebSocket) doit être authentifiée par chaque service ; appeler auth à chaque requête en ferait un goulot et un point de panne unique. Les utilisateurs veulent rester connectés (AUTH-02) et pouvoir se déconnecter (AUTH-03).
 
 ## Décision
 
@@ -21,7 +22,7 @@ Il faut savoir qui est l'utilisateur sans que l'équipe gère de mots de passe e
 - Les autres services vérifient la signature, `iss`, `aud` et `exp` **localement** avec la clé publique exposée par `/api/auth/.well-known/jwks.json` (mise en cache, rotation de clé via `kid`). Ce code de vérification, identique partout, est placé dans `libs/common` (ADR-0002).
 - **Refresh token** opaque, aléatoire, durée 7 jours, stocké **haché** en base, dans un cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`. **Rotation** à chaque utilisation ; réutilisation d'un token déjà utilisé ⇒ révocation de toute la session (détection de vol), sauf dans les 10 s qui suivent sa rotation (plusieurs onglets). La déconnexion révoque la session.
 - Le front garde l'access token **en mémoire uniquement** (jamais dans `localStorage`) et appelle `/api/auth/refresh` au rechargement de la page.
-- Les **rôles dans un serveur ne sont pas dans le JWT** : ils changent souvent et dépendent du serveur → vérifiés auprès de community.
+- Les **rôles dans un serveur ne sont pas dans le JWT** : ils changent souvent et dépendent du serveur → vérifiés par chat (et par realtime auprès de chat).
 - WebSocket : token envoyé dans le premier message `{op: "auth"}` ; la gateway ferme la connexion à l'expiration si le client n'a pas renvoyé un token frais. Chaque renvoi est une nouvelle authentification : la revérification d'appartenance d'ADR-0006 a donc lieu au moins toutes les 15 min.
 
 ## Alternatives

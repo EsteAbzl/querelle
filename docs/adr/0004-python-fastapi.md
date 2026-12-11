@@ -9,7 +9,7 @@ Délai court, équipe déjà familière avec FastAPI (utilisé en cours). Besoin
 
 ## Décision
 
-Python 3.12+, FastAPI (ASGI, uvicorn), SQLAlchemy 2 async \+ Alembic, Pydantic pour les schémas, pytest. Même stack pour les 4 services, à partir d'un template commun.
+Python 3.12+, FastAPI (ASGI, uvicorn), SQLAlchemy 2 async \+ Alembic, Pydantic pour les schémas, pytest. Même stack pour tous les services, à partir d'un template commun.
 
 ## Alternatives
 
