@@ -2,7 +2,8 @@
 
 Format sur le fil : {"type", "version", "id", "occurred_at", "data"}.
 Ce module ne connaît aucun type d'événement métier : "message.created",
-"member.removed"... sont définis par les services (docs/api/events.md).
+"member.removed"... sont définis par le service chat, qui les publie
+(docs/api/chat.md, section « Événements publiés »).
 """
 
 from __future__ import annotations
