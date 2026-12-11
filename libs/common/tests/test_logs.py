@@ -3,7 +3,7 @@ import logging
 import uuid
 
 import pytest
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
 
 from querelle_common.logs import RequestLogMiddleware, setup_logging
@@ -25,6 +25,13 @@ def make_client():
     def boom():
         raise RuntimeError("boom")
 
+    router = APIRouter()
+
+    @router.get("/users/{user_id}")
+    def user(user_id: str):
+        pass
+
+    app.include_router(router, prefix="/api/auth")
     return TestClient(app, raise_server_exceptions=False)
 
 
@@ -48,6 +55,13 @@ def test_request_log_has_expected_fields(capsys):
     assert log["route"] == "/items/{item_id}"
     assert log["status"] == 200
     assert log["duration_ms"] >= 0
+
+
+def test_route_of_an_included_router_keeps_its_prefix(capsys):
+    client = make_client()
+    client.get("/api/auth/users/42")
+
+    assert request_log(capsys)["route"] == "/api/auth/users/{user_id}"
 
 
 def test_request_id_is_created_when_missing(capsys):

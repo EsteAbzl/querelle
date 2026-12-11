@@ -66,6 +66,22 @@ async def rotate(db: AsyncSession, raw_token: str) -> tuple[User, str | None]:
     raise InvalidRefreshToken
 
 
+async def end_session(db: AsyncSession, raw_token: str) -> None:
+    """Déconnexion : révoque tous les tokens de la session. Sans effet si le token est inconnu."""
+    family_id = (
+        select(RefreshToken.family_id)
+        .where(RefreshToken.token_hash == _hash(raw_token))
+        .scalar_subquery()
+    )
+    await db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.family_id == family_id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=datetime.now(UTC))
+    )
+    await db.commit()
+
+
+
 def _add_token(db: AsyncSession, user_id: UUID, family_id: UUID) -> str:
     raw_token = secrets.token_urlsafe(32)
     db.add(
