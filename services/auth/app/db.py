@@ -1,4 +1,7 @@
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from typing import Annotated
+
+from fastapi import Depends
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.config import settings
 
@@ -11,3 +14,6 @@ async def get_db():
     """Une session de base par requête, fermée à la fin de la requête."""
     async with session_factory() as session:
         yield session
+
+
+Db = Annotated[AsyncSession, Depends(get_db)]

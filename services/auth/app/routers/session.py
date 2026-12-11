@@ -1,17 +1,15 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, Response
+from fastapi import APIRouter, Cookie, Response
 from fastapi.responses import JSONResponse
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cookies import REFRESH_COOKIE, clear_refresh_cookie, set_refresh_cookie
-from app.db import get_db
+from app.db import Db
 from app.sessions import InvalidRefreshToken, end_session, rotate
 from app.tokens import ACCESS_TOKEN_TTL, issue_access_token
 
 router = APIRouter()
 
-Db = Annotated[AsyncSession, Depends(get_db)]
 RefreshCookie = Annotated[str | None, Cookie(alias=REFRESH_COOKIE)]
 
 

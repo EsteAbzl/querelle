@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     auth_db_host: str = "localhost"
     auth_db_port: int = 5433
     jwt_private_key_file: Path = Path("../../secrets/jwt-private.pem")
+    # Connexion sans Google, pour les tests et la démo. Jamais en production.
+    auth_demo_login: bool = False
 
     @property
     def database_url(self) -> URL:
