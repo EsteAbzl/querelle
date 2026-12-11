@@ -1,0 +1,28 @@
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
+
+
+class Settings(BaseSettings):
+    """Lue dans les variables d'environnement, sinon dans le .env à la racine du dépôt."""
+
+    model_config = SettingsConfigDict(env_file="../../.env", extra="ignore")
+
+    auth_db_password: SecretStr
+    # Valeurs pour lancer auth hors de Docker ; le compose les remplacera.
+    auth_db_host: str = "localhost"
+    auth_db_port: int = 5433
+
+    @property
+    def database_url(self) -> URL:
+        return URL.create(
+            "postgresql+asyncpg",
+            username="auth",
+            password=self.auth_db_password.get_secret_value(),
+            host=self.auth_db_host,
+            port=self.auth_db_port,
+            database="auth_db",
+        )
+
+
+settings = Settings()
