@@ -1,16 +1,30 @@
+import logging
+
 from fastapi import FastAPI
 from querelle_common.logs import RequestLogMiddleware, setup_logging
 
-from app.routers import jwks, session
+from app.config import settings
+from app.routers import demo, jwks, session
 
 setup_logging("auth")
-
-app = FastAPI(title="Querelle - auth")
-app.add_middleware(RequestLogMiddleware)
-app.include_router(jwks.router, prefix="/api/auth")
-app.include_router(session.router, prefix="/api/auth")
+logger = logging.getLogger(__name__)
 
 
-@app.get("/api/auth/health")
-async def health():
-    return {"status": "ok"}
+def create_app() -> FastAPI:
+    app = FastAPI(title="Querelle - auth")
+    app.add_middleware(RequestLogMiddleware)
+    app.include_router(jwks.router, prefix="/api/auth")
+    app.include_router(session.router, prefix="/api/auth")
+    if settings.auth_demo_login:
+        # Désactivée, la route n'existe pas du tout (404).
+        app.include_router(demo.router, prefix="/api/auth")
+        logger.warning("AUTH_DEMO_LOGIN=true : n'importe qui peut créer un compte sans Google")
+
+    @app.get("/api/auth/health")
+    async def health():
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()
