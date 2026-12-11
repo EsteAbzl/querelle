@@ -497,15 +497,15 @@ Les ADR sont dans le dossier [adr/](../adr/README.md). Récapitulatif :
 | [0002](../adr/0002-monorepo.md) | Monorepo (front + microservices) | Acceptée |
 | [0003](../adr/0003-decoupage-services.md) | Découpage en 4 services | Remplacée par 0012 |
 | [0004](../adr/0004-python-fastapi.md) | Back en Python / FastAPI | Acceptée |
-| [0005](../adr/0005-rest-ecriture-websocket-push.md) | REST pour les commandes, WebSocket pour la diffusion | Proposée |
-| [0006](../adr/0006-broker-pub-sub.md) | Redis Pub/Sub pour la diffusion temps réel | Proposée |
-| [0007](../adr/0007-postgresql-base-par-service.md) | PostgreSQL, une base par service | Proposée |
-| [0008](../adr/0008-authentification-jwt.md) | Connexion Google, JWT RS256 court + refresh token rotatif | Proposée |
-| [0009](../adr/0009-reverse-proxy-traefik.md) | Traefik comme point d'entrée unique | Proposée |
-| [0010](../adr/0010-verification-appartenance.md) | Vérification d'appartenance par realtime : route interne, member.removed | Proposée |
-| [0011](../adr/0011-front-vue-typescript.md) | Vue pour le front | Proposée |
-| [0012](../adr/0012-fusion-chat.md) | Fusion de community et message en un service chat | Proposée |
-| [0013](../adr/0013-tls-traefik.md) | HTTPS / WSS terminés par Traefik : auto-signé en local, Let's Encrypt une fois hébergé | Proposée |
+| [0005](../adr/0005-rest-ecriture-websocket-push.md) | REST pour les commandes, WebSocket pour la diffusion | Acceptée |
+| [0006](../adr/0006-broker-pub-sub.md) | Redis Pub/Sub pour la diffusion temps réel | Acceptée |
+| [0007](../adr/0007-postgresql-base-par-service.md) | PostgreSQL, une base par service | Acceptée |
+| [0008](../adr/0008-authentification-jwt.md) | Connexion Google, JWT RS256 court + refresh token rotatif | Acceptée |
+| [0009](../adr/0009-reverse-proxy-traefik.md) | Traefik comme point d'entrée unique | Acceptée |
+| [0010](../adr/0010-verification-appartenance.md) | Vérification d'appartenance par realtime : route interne, member.removed | Acceptée |
+| [0011](../adr/0011-front-vue-typescript.md) | Vue pour le front | Acceptée |
+| [0012](../adr/0012-fusion-chat.md) | Fusion de community et message en un service chat | Acceptée |
+| [0013](../adr/0013-tls-traefik.md) | HTTPS / WSS terminés par Traefik : auto-signé en local, Let's Encrypt une fois hébergé | Acceptée |
 
 Les choix encore non tranchés sont listés en [§11.2](#112-points-ouverts) ; ils feront l'objet d'une ADR une fois décidés.
 

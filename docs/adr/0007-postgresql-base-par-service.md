@@ -1,6 +1,6 @@
 # ADR-0007 — PostgreSQL, une base par service
 
-- **Statut** : Proposée  
+- **Statut** : Acceptée  
 - **Date** : 2026-12-09  
 - **Amendée** : 2026-12-11 (ADR-0012 : `chat_db` remplace `community_db` et `message_db`)
 

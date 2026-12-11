@@ -1,6 +1,6 @@
 # ADR-0006 — Redis Pub/Sub pour la diffusion temps réel entre instances
 
-- **Statut** : Proposée
+- **Statut** : Acceptée
 - **Date** : 2026-12-09
 - **Amendée** : 2026-12-11 (ADR-0012 : chat publie tous les événements ; révocations sur le topic du serveur)
 

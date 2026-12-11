@@ -1,6 +1,6 @@
 # ADR-0012 — Fusion de community et message en un service chat
 
-- **Statut** : Proposée  
+- **Statut** : Acceptée  
 - **Date** : 2026-12-11  
 - **Remplace** : [ADR-0003](0003-decoupage-services.md)
 

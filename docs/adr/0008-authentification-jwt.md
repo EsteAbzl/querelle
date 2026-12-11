@@ -1,6 +1,6 @@
 # ADR-0008 — Connexion Google, JWT RS256 court + refresh token rotatif
 
-- **Statut** : Proposée
+- **Statut** : Acceptée
 - **Date** : 2026-12-09
 - **Amendée** : 2026-12-11 (ADR-0012 : rôles vérifiés par chat)
 

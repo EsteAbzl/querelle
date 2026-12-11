@@ -1,6 +1,6 @@
 # ADR-0013 — HTTPS / WSS terminés par Traefik
 
-- **Statut** : Proposée  
+- **Statut** : Acceptée  
 - **Date** : 2026-12-11
 
 ## Contexte
