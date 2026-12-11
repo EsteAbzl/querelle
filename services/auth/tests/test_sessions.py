@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import RefreshToken, User
-from app.sessions import InvalidRefreshToken, create_session, rotate
+from app.sessions import InvalidRefreshToken, create_session, end_session, rotate
 
 
 @pytest.fixture
@@ -175,3 +175,26 @@ async def test_simultaneous_rotations_create_a_single_token(engine, session, use
     assert sum(new_raw_token is not None for _, new_raw_token in results) == 1
 
     assert len(await stored_tokens(session)) == 2
+
+
+async def test_end_session_revokes_all_its_tokens(session, user):
+    first_raw = await create_session(session, user)
+    _, second_raw = await rotate(session, first_raw)
+
+    await end_session(session, first_raw)
+
+    assert all(token.revoked_at for token in await stored_tokens(session))
+    with pytest.raises(InvalidRefreshToken):
+        await rotate(session, second_raw)
+
+
+async def test_end_session_keeps_other_sessions(session, user):
+    other_session_token = await create_session(session, user)
+
+    await end_session(session, await create_session(session, user))
+
+    await rotate(session, other_session_token)
+
+
+async def test_end_session_ignores_unknown_token(session):
+    await end_session(session, "inconnu")

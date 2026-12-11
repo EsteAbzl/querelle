@@ -50,6 +50,19 @@ def setup_logging(service: str) -> None:
     logging.getLogger("uvicorn.access").disabled = True
 
 
+def route_template(scope) -> str:
+    """Route avec ses paramètres (/users/{user_id}) : regroupe les logs d'une même route."""
+    route, path = scope.get("route"), scope["path"]
+    if route is None:  # aucune route trouvée (404)
+        return path
+    # FastAPI ne garde pas le préfixe d'include_router dans route.path : on le retrouve
+    # comme la partie de l'URL qui précède ce que la route reconnaît.
+    for index, character in enumerate(path):
+        if character == "/" and route.path_regex.match(path[index:]):
+            return path[:index] + route.path
+    return route.path
+
+
 class RequestLogMiddleware:
     """Attribue un request_id à chaque requête HTTP et la journalise."""
 
@@ -79,13 +92,12 @@ class RequestLogMiddleware:
         try:
             await self.app(scope, receive, send_with_request_id)
         finally:
-            route = scope.get("route")
             request_logger.info(
                 "request",
                 extra={
                     "fields": {
                         "method": scope["method"],
-                        "route": getattr(route, "path", scope["path"]),
+                        "route": route_template(scope),
                         "status": status,
                         "duration_ms": round((time.perf_counter() - start) * 1000, 1),
                     }
