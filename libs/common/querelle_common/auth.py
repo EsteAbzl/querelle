@@ -2,10 +2,13 @@ import asyncio
 import logging
 from dataclasses import dataclass
 from time import monotonic
+from typing import Annotated
 from uuid import UUID
 
 import httpx2
 import jwt
+from fastapi import Depends, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 ISSUER = "querelle-auth"
 AUDIENCE = "querelle"
@@ -94,3 +97,22 @@ class AccessTokenVerifier:
             return
         self._keys = {key.key_id: key for key in key_set.keys}
         self._fetched_at = monotonic()
+
+
+async def current_user(
+    request: Request,
+    # auto_error=False : on répond nous-mêmes, toujours de la même façon.
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))],
+) -> Principal:
+    """Lit et vérifie l'en-tête Authorization. Le service doit définir app.state.token_verifier."""
+    try:
+        if credentials is None:
+            raise InvalidToken
+        return await request.app.state.token_verifier.verify(credentials.credentials)
+    except InvalidToken:
+        raise HTTPException(401, "Token absent ou invalide", {"WWW-Authenticate": "Bearer"})
+    except KeysUnavailable:
+        raise HTTPException(503, "Service d'authentification indisponible")
+
+
+CurrentUser = Annotated[Principal, Depends(current_user)]
