@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
@@ -12,6 +14,7 @@ class Settings(BaseSettings):
     # Valeurs pour lancer auth hors de Docker ; le compose les remplacera.
     auth_db_host: str = "localhost"
     auth_db_port: int = 5433
+    jwt_private_key_file: Path = Path("../../secrets/jwt-private.pem")
 
     @property
     def database_url(self) -> URL:

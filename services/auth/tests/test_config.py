@@ -11,7 +11,7 @@ def test_password_with_special_characters_survives():
 
 
 def test_password_is_hidden_when_displayed():
-    settings = Settings(_env_file=None, auth_db_password="secret")
+    settings = Settings(_env_file=None, auth_db_password="hunter2")
 
-    assert "secret" not in repr(settings)
-    assert "secret" not in str(settings.database_url)
+    assert "hunter2" not in repr(settings)
+    assert "hunter2" not in str(settings.database_url)
