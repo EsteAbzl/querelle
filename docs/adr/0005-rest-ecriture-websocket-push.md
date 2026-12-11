@@ -1,6 +1,6 @@
 # ADR-0005 — REST pour les commandes, WebSocket pour la diffusion
 
-- **Statut** : Proposée  
+- **Statut** : Acceptée  
 - **Date** : 2026-12-09  
 - **Amendée** : 2026-12-11 (ADR-0012 : message est fusionné dans chat)
 

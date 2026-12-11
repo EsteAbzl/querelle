@@ -1,6 +1,6 @@
 # ADR-0011 — Vue pour le front
 
-- **Statut** : Proposée  
+- **Statut** : Acceptée  
 - **Date** : 2026-12-09
 
 ## Contexte

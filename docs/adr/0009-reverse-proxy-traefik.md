@@ -1,6 +1,6 @@
 # ADR-0009 — Traefik comme point d'entrée unique
 
-- **Statut** : Proposée  
+- **Statut** : Acceptée  
 - **Date** : 2026-12-09  
 - **Amendée** : 2026-12-11 (ADR-0012 : une seule règle pour chat)
 

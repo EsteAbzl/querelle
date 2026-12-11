@@ -1,6 +1,6 @@
 # ADR-0010 — Vérification d'appartenance par realtime : route interne, événement `member.removed`
 
-- **Statut** : Proposée  
+- **Statut** : Acceptée  
 - **Date** : 2026-12-09  
 - **Amendée** : 2026-12-11 (ADR-0012 : message est fusionné dans chat ; plus de cache ; révocation sur `server:{server_id}`)
 
