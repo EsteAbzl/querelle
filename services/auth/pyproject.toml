@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Service auth : comptes et authentification"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic",
     "asyncpg",
     "fastapi",
     "pydantic-settings",
