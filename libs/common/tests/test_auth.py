@@ -7,10 +7,18 @@ from uuid import uuid4
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from jwt.algorithms import RSAAlgorithm
 
 from querelle_common import auth
-from querelle_common.auth import AccessTokenVerifier, InvalidToken, KeysUnavailable, Principal
+from querelle_common.auth import (
+    AccessTokenVerifier,
+    CurrentUser,
+    InvalidToken,
+    KeysUnavailable,
+    Principal,
+)
 
 USER_ID = uuid4()
 
@@ -194,3 +202,47 @@ async def test_auth_coming_back_is_noticed(verifier, server, clock):
     clock.now += 6
 
     await verifier.verify(make_token())
+
+
+@pytest.fixture
+def client(verifier):
+    """Un service quelconque, avec une route protégée."""
+    app = FastAPI()
+    app.state.token_verifier = verifier
+
+    @app.get("/whoami")
+    async def whoami(user: CurrentUser):
+        return {"user_id": user.user_id, "username": user.username}
+
+    return TestClient(app)
+
+
+def test_protected_route_receives_the_user(client):
+    response = client.get("/whoami", headers={"Authorization": f"Bearer {make_token()}"})
+
+    assert response.status_code == 200
+    assert response.json() == {"user_id": str(USER_ID), "username": "raph"}
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        pytest.param({}, id="sans en-tête"),
+        pytest.param({"Authorization": "Bearer faux"}, id="faux token"),
+        pytest.param({"Authorization": f"Basic {make_token()}"}, id="pas Bearer"),
+        pytest.param({"Authorization": make_token()}, id="token seul"),
+    ],
+)
+def test_protected_route_answers_401(client, headers):
+    response = client.get("/whoami", headers=headers)
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_protected_route_answers_503_when_keys_are_unavailable(client, server):
+    server.status = 500
+
+    response = client.get("/whoami", headers={"Authorization": f"Bearer {make_token()}"})
+
+    assert response.status_code == 503
