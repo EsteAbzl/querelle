@@ -3,7 +3,14 @@ name = "querelle-auth"
 version = "0.1.0"
 description = "Service auth : comptes et authentification"
 requires-python = ">=3.12"
-dependencies = ["fastapi", "querelle-common", "uvicorn"]
+dependencies = [
+    "asyncpg",
+    "fastapi",
+    "pydantic-settings",
+    "querelle-common",
+    "sqlalchemy[asyncio]>=2",
+    "uvicorn",
+]
 
 [dependency-groups]
 dev = ["httpx2", "pytest"]
@@ -15,5 +22,6 @@ package = false
 querelle-common = { path = "../../libs/common", editable = true }
 
 [tool.pytest.ini_options]
+anyio_mode = "auto"
 pythonpath = ["."]
 testpaths = ["tests"]
