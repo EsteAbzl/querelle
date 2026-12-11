@@ -25,7 +25,7 @@ Sans point d'entrée commun, chaque service est une origine différente : il fau
 - Traefik répartit les requêtes d'un service entre ses instances, sans session collante : les services sont sans état côté connexion, et chaque instance de realtime reçoit par Redis Pub/Sub les événements publiés par n'importe quelle instance de chat (ADR-0006). Dans le MVP, chaque service n'a qu'une instance (realtime compris) ; plusieurs en cible.
 - Traefik applique un rate limiting par IP. **Il ne vérifie pas les JWT** : chaque service le fait (ADR-0008) ; le proxy ne porte pas de logique métier.
 - Traefik ne génère pas de `request_id` : chaque service le crée s'il est absent et le propage (arc42 §8.2).
-- TLS (HTTPS / WSS) n'est pas tranché ici : voir le point ouvert HTTPS / WSS (arc42 §11.2). Traefik est l'endroit où le terminer.
+- Traefik termine TLS (HTTPS / WSS) : certificat auto-signé en local, Let's Encrypt une fois hébergé ; le port 80 redirige vers 443 (ADR-0013).
 
 ## Alternatives
 
