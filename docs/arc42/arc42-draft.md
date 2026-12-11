@@ -73,8 +73,6 @@ Querelle est une messagerie communautaire (type Discord) pour supporters « ultr
 
 > 🚧 **Brouillon**
 
-> ⚠️ Incohérence non tranchée (HTTPS / WSS) — voir [arc42 §11.2](#112-points-ouverts).
-
 ## 3.1. Contexte métier
 
 ```mermaid
@@ -84,7 +82,7 @@ flowchart LR
     querelle["Querelle"]
     google["Google"]
 
-    membre -- "HTTPS ⟷ HTTP (REST) + WSS ⟷ WS" --> querelle
+    membre -- "HTTPS (REST) + WSS" --> querelle
     exploitant -- "Logs, /health" --> querelle
     querelle -- "Connexion OAuth 2.0" --> google
 ```
@@ -97,8 +95,8 @@ Système externe : Google, pour la connexion (OAuth 2.0 / OpenID Connect).
 
 | Canal | Protocole | Usage |
 | --- | --- | --- |
-| Front → services (via Traefik) | HTTPS ⟷ HTTP, JSON REST | Commandes (créer, envoyer, supprimer) et lectures (listes, historique). |
-| Front ↔ realtime (via Traefik) | WSS ⟷ WS (JSON) | Réception des événements poussés (nouveau message, suppression). |
+| Front → services (via Traefik) | HTTPS, JSON REST | Commandes (créer, envoyer, supprimer) et lectures (listes, historique). |
+| Front ↔ realtime (via Traefik) | WSS (JSON) | Réception des événements poussés (nouveau message, suppression). |
 | auth ↔ Google | HTTPS, OAuth 2.0 / OpenID Connect | Vérifier l'identité de l'utilisateur à la connexion. |
 
 ## 3.3. Cas d'utilisation
@@ -122,7 +120,7 @@ L'admin serveur hérite de tous les cas d'utilisation du membre et y ajoute la m
 | Communication client | REST pour écrire/lire, WebSocket uniquement pour pousser les événements vers le client (aucun message métier sur la WebSocket). | [ADR-0005](../adr/0005-rest-ecriture-websocket-push.md) |
 | Diffusion temps réel | chat publie les événements sur Redis Pub/Sub, un topic par serveur `server:{server_id}` (messages, channels, arrivées et départs de membres, suppression du serveur) ; chaque instance de realtime s'abonne aux serveurs de ses clients. Événements durables (NATS JetStream ou Kafka) seulement quand de nouveaux consommateurs en auront besoin ([§8.4](#84-passage-à-léchelle-conçu)). | [ADR-0006](../adr/0006-broker-pub-sub.md) |
 | Autorisation | chat vérifie l'appartenance localement (requête SQL dans la même transaction). realtime la vérifie auprès de chat (route interne, sans cache) à chaque `subscribe` ; `member.removed` et `server.deleted`, publiés sur `server:{server_id}`, désabonnent aussitôt les membres retirés. | [ADR-0010](../adr/0010-verification-appartenance.md) |
-| Point d'entrée | Traefik comme point d'entrée unique : seul port publié, même origine pour le front et l'API, répartition de charge entre les instances. | [ADR-0009](../adr/0009-reverse-proxy-traefik.md) |
+| Point d'entrée | Traefik comme point d'entrée unique : seul conteneur publié, même origine pour le front et l'API, répartition de charge entre les instances ; il termine TLS (certificat auto-signé en local, Let's Encrypt une fois hébergé, [ADR-0013](../adr/0013-tls-traefik.md)). | [ADR-0009](../adr/0009-reverse-proxy-traefik.md) |
 | Front | Vue (SPA en TypeScript, build Vite), choisi pour sa simplicité. | [ADR-0011](../adr/0011-front-vue-typescript.md) |
 | Persistance | PostgreSQL, une base par service (1 instance, 2 bases dans le MVP : `auth_db`, `chat_db`). | [ADR-0007](../adr/0007-postgresql-base-par-service.md) |
 | Authentification | Connexion avec Google (OAuth 2.0), Google vérifiant l'identité (plus une connexion de démo, désactivée par défaut, pour les tests) ; puis auth émet son propre JWT RS256 court (15 min) + refresh token rotatif. Chaque service vérifie le JWT localement avec la clé publique. | [ADR-0008](../adr/0008-authentification-jwt.md) |
@@ -134,8 +132,6 @@ L'admin serveur hérite de tous les cas d'utilisation du membre et y ajoute la m
 # 5. Vue en briques (containers)
 
 > 🚧 **Brouillon**
-
-> ⚠️ Incohérence non tranchée (HTTPS / WSS) — voir [arc42 §11.2](#112-points-ouverts).
 
 ```mermaid
 flowchart TB
@@ -149,8 +145,8 @@ flowchart TB
     chat_db[("PostgreSQL<br/>chat_db")]
     redis[("Redis<br/>Pub/Sub")]
 
-    front -- "HTTPS ⟷ HTTP" --> traefik
-    front -- "WSS ⟷ WS /ws" --> traefik
+    front -- "HTTPS" --> traefik
+    front -- "WSS /ws" --> traefik
     traefik -- "/api/auth/*" --> auth
     traefik -- "/api/servers/*, /api/invites/*<br/>/api/channels/*, /api/messages/*" --> chat
     traefik -- "/ws" --> realtime
@@ -353,7 +349,7 @@ sequenceDiagram
 
 > 🚧 **Brouillon**
 
-> ⚠️ Incohérences non tranchées (HTTPS / WSS, Prometheus / Grafana) — voir [arc42 §11.2](#112-points-ouverts).
+> ⚠️ Incohérence non tranchée (Prometheus / Grafana) — voir [arc42 §11.2](#112-points-ouverts).
 
 ## 7.1. MVP (rendu et démo)
 
@@ -371,7 +367,7 @@ flowchart LR
 
     subgraph hote["«device» Machine hôte (Linux, macOS ou Windows)"]
         subgraph docker["«execution environment» Docker Engine — docker compose up"]
-            traefik["«container» traefik<br/><small>reverse proxy, seul port publié</small>"]
+            traefik["«container» traefik<br/><small>reverse proxy, TLS, ports 80 → 443 publiés</small>"]
             subgraph reseau["réseau Docker interne"]
                 front["«container» front :3000<br/><small>serveur web statique (build du front)</small>"]
                 auth["«container» auth :8001<br/><small>FastAPI · OAuth, JWT RS256</small>"]
@@ -390,7 +386,7 @@ flowchart LR
 
     google["«système externe» Google<br/><small>OAuth 2.0 / OpenID Connect<br/>accounts.google.com</small>"]
 
-    spa -- "HTTPS ⟷ HTTP (front, REST)<br/>+ WSS ⟷ WS" --> traefik
+    spa -- "HTTPS (front, REST)<br/>+ WSS" --> traefik
     traefik -- "/" --> front
     traefik -- "/api/auth/*" --> auth
     traefik -- "/api/servers/*, /api/invites/*, /api/channels/*, /api/messages/*" --> chat
@@ -407,13 +403,13 @@ flowchart LR
     pg --- volume
     env -.- auth
 
-    note["Note — MVP :<br/>• un conteneur par service<br/>• Traefik est le seul port publié : il sert le front et route l'API et la WebSocket<br/>• /internal/*, PostgreSQL et Redis restent sur le réseau Docker interne<br/>• les données survivent aux redémarrages (volume)"]
+    note["Note — MVP :<br/>• un conteneur par service<br/>• Traefik est le seul conteneur publié (80 redirige vers 443) : il termine TLS, sert le front et route l'API et la WebSocket<br/>• /internal/*, PostgreSQL et Redis restent sur le réseau Docker interne<br/>• les données survivent aux redémarrages (volume)"]
     note ~~~ spa
 ```
 
 *Figure 7 — Diagramme de déploiement (MVP)*
 
-Tous les conteneurs tournent sur une seule machine et communiquent par le réseau Docker interne. Le navigateur ne parle qu'à Traefik, seul conteneur dont le port est publié : il sert le front et route l'API (REST) et la WebSocket vers les services (une instance par service dans le MVP, dont une seule instance de realtime ; Traefik répartirait la charge entre plusieurs instances en cible, [ADR-0009](../adr/0009-reverse-proxy-traefik.md)). Les appels /internal/* (appartenance), PostgreSQL et Redis ne sont jamais exposés à l'extérieur. Les secrets sont lus dans le fichier .env, et les données survivent aux redémarrages grâce au volume pgdata. Le déploiement cible, avec plusieurs instances, est décrit en 7.2.
+Tous les conteneurs tournent sur une seule machine et communiquent par le réseau Docker interne. Le navigateur ne parle qu'à Traefik, seul conteneur publié, en HTTPS / WSS sur `https://localhost` (le port 80 redirige vers 443) ; Traefik termine TLS avec un certificat auto-signé qu'il génère lui-même, à accepter une fois dans le navigateur ([ADR-0013](../adr/0013-tls-traefik.md)). Derrière lui, le trafic interne reste en HTTP. Traefik sert le front et route l'API (REST) et la WebSocket vers les services (une instance par service dans le MVP, dont une seule instance de realtime ; Traefik répartirait la charge entre plusieurs instances en cible, [ADR-0009](../adr/0009-reverse-proxy-traefik.md)). Les appels /internal/* (appartenance), PostgreSQL et Redis ne sont jamais exposés à l'extérieur. Les secrets sont lus dans le fichier .env, et les données survivent aux redémarrages grâce au volume pgdata. Le déploiement cible, avec plusieurs instances, est décrit en 7.2.
 
 ## 7.2. Cible conçue (non réalisée)
 
@@ -422,7 +418,7 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 | PostgreSQL | Instance managée par service, primaire + réplique en lecture (historique servi par les répliques). |
 | chat | Plusieurs instances derrière Traefik ; ressortir le module `messages` en service quand son volume l'exige ([§8.4](#84-passage-à-léchelle-conçu)). |
 | Temps réel | Plusieurs instances de realtime reliées par Redis Pub/Sub (Redis répliqué ou managé), sans changement de code. |
-| Entrée | Load balancer avec support WebSocket ; pas de sticky session nécessaire (gateway sans état). |
+| Entrée | Load balancer avec support WebSocket ; pas de sticky session nécessaire (gateway sans état). Certificat Let's Encrypt obtenu et renouvelé par Traefik (`docker-compose.prod.yml`), HSTS ; aucun changement dans les services ([ADR-0013](../adr/0013-tls-traefik.md)). |
 | Supervision | Prometheus + Grafana pour suivre latence, trafic, erreurs et saturation (conçu ⟷ livré dans le MVP). |
 
 
@@ -451,6 +447,8 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 * Les rôles ne sont pas dans le JWT : chat les lit dans sa base ; realtime les demande à chat.
 
 * Autorisation dans chaque service : défense en profondeur.
+
+* Transport ([ADR-0013](../adr/0013-tls-traefik.md)) : HTTPS et WSS jusqu'à Traefik, qui termine TLS ; le port 80 redirige vers 443. Certificat auto-signé en local, Let's Encrypt une fois hébergé (avec HSTS). Le trafic interne reste en clair sur le réseau Docker d'une seule machine.
 
 * Le token WebSocket est envoyé dans le premier message, pas dans l'URL (les URL finissent dans les logs), puis renvoyé avant expiration ; sinon la gateway ferme la connexion.
 
@@ -507,6 +505,7 @@ Les ADR sont dans le dossier [adr/](../adr/README.md). Récapitulatif :
 | [0010](../adr/0010-verification-appartenance.md) | Vérification d'appartenance par realtime : route interne, member.removed | Proposée |
 | [0011](../adr/0011-front-vue-typescript.md) | Vue pour le front | Proposée |
 | [0012](../adr/0012-fusion-chat.md) | Fusion de community et message en un service chat | Proposée |
+| [0013](../adr/0013-tls-traefik.md) | HTTPS / WSS terminés par Traefik : auto-signé en local, Let's Encrypt une fois hébergé | Proposée |
 
 Les choix encore non tranchés sont listés en [§11.2](#112-points-ouverts) ; ils feront l'objet d'une ADR une fois décidés.
 
@@ -550,7 +549,6 @@ Incohérences connues entre les documents, non tranchées. Les options sont écr
 
 | Point | Options | Emplacements | Constat |
 | --- | --- | --- | --- |
-| HTTPS / WSS sans TLS | HTTPS ⟷ HTTP · WSS ⟷ WS | §3.1 (diagramme), §3.2, §5 (diagramme), §7 (diagramme) | HTTPS, WSS et le cookie de refresh sont annoncés, mais le MVP n'a pas de configuration TLS : le navigateur parle à Traefik en HTTP / WS (ADR-0009 en fait l'endroit où terminer TLS). Le cookie Secure d'ADR-0008 n'est envoyé qu'en HTTPS (sauf sur localhost). |
 | Prometheus / Grafana | conçu ⟷ livré dans le MVP | §7.2, §8.2 | Aucune ADR ne tranche la supervision ; §7.2 et §8.2 la disent conçue mais non réalisée. |
 
 
