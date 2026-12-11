@@ -17,5 +17,19 @@ services:
       timeout: 3s
       retries: 15
 
+  # Bus d'événements Pub/Sub : chat publie, realtime s'abonne (ADR-0006).
+  redis:
+    image: redis:8
+    # Pub/Sub uniquement : rien à sauvegarder sur disque.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      # Développement uniquement : joignable depuis cette machine seulement.
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
 volumes:
   pgdata:
