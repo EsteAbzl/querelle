@@ -59,3 +59,63 @@ async def test_unknown_account_answers_404(client):
     response = await client.get("/api/auth/me", headers=bearer(ghost))
 
     assert response.status_code == 404
+
+
+async def change_username(client, user, username):
+    return await client.patch("/api/auth/me", json={"username": username}, headers=bearer(user))
+
+
+async def test_choose_a_username(client, session):
+    user = User(google_sub="google-2")
+    session.add(user)
+    await session.commit()
+
+    response = await change_username(client, user, "Ultra_92-b")
+
+    assert response.status_code == 200
+    assert response.json()["username"] == "Ultra_92-b"
+    await session.refresh(user)
+    assert user.username == "Ultra_92-b"
+
+
+async def test_username_already_taken_answers_409(client, session, user):
+    other = User(google_sub="google-2")
+    session.add(other)
+    await session.commit()
+
+    response = await change_username(client, other, "raph")
+
+    assert response.status_code == 409
+    await session.refresh(other)
+    assert other.username is None
+
+
+async def test_keeping_the_same_username_is_allowed(client, user):
+    assert (await change_username(client, user, "raph")).status_code == 200
+
+
+async def test_usernames_differing_by_case_are_distinct(client, session, user):
+    other = User(google_sub="google-2")
+    session.add(other)
+    await session.commit()
+
+    assert (await change_username(client, other, "Raph")).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "username",
+    ["ab", "a" * 33, "avec espace", "accentué", "<script>", "raph\n", "", None, 42],
+)
+async def test_invalid_username_answers_422(client, user, username):
+    assert (await change_username(client, user, username)).status_code == 422
+
+
+async def test_limits_are_accepted(client, user):
+    assert (await change_username(client, user, "abc")).status_code == 200
+    assert (await change_username(client, user, "a" * 32)).status_code == 200
+
+
+async def test_changing_username_needs_a_valid_access_token(client):
+    response = await client.patch("/api/auth/me", json={"username": "raph"})
+
+    assert response.status_code == 401
