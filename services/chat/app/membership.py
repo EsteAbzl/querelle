@@ -33,6 +33,13 @@ class ChannelNotFound(HTTPException):
         super().__init__(404, "Channel introuvable")
 
 
+class NotAdmin(HTTPException):
+    """Action réservée à l'admin du serveur."""
+
+    def __init__(self):
+        super().__init__(403, "Réservé à l'admin du serveur")
+
+
 async def get_role(
     db: AsyncSession, server_id: UUID, user_id: UUID, channel_id: UUID | None = None
 ) -> Role:
