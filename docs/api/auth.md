@@ -53,10 +53,16 @@ Les autres services le vérifient avec `libs/common` (`CurrentUser`), à partir 
 
 ### `GET /google/login` et `GET /google/callback`
 
-Pas encore implémentées (branche `feat/auth-google`).
+Le front fait une **navigation** vers `/api/auth/google/login` (lien ou `window.location`), jamais un `fetch` : c'est le navigateur qui va chez Google et qui en revient.
 
-- `login` : 302 vers Google ; 503 si le client OAuth Google n'est pas configuré.
-- `callback` : appelée par Google, jamais par le front. Crée le compte à la 1re connexion, pose le cookie refresh, puis 302 vers `/` (ou `/onboarding/username` si le pseudo n'est pas choisi). En cas d'erreur : 302 vers `/login?error=…`.
+- `login` : 302 vers Google. Pose aussi un cookie `google_login` (10 min, `Path=/api/auth/google`) qui garde le `state` et le `nonce` jusqu'au retour.
+- `callback` : appelée par Google, jamais par le front. Vérifie la réponse de Google, crée le compte à la 1re connexion, pose le cookie refresh, puis 302 vers :
+  - `/onboarding/username` si le pseudo n'est pas choisi ;
+  - `/` sinon ;
+  - `/login?error=google` en cas d'échec (refus de l'utilisateur, lien expiré, Google injoignable) : le front affiche « Connexion Google impossible, réessaie ».
+- Les deux : 503 si le client OAuth Google n'est pas configuré (`GOOGLE_CLIENT_ID` vide).
+
+Les redirections sont relatives : le front et l'API doivent être servis par la même adresse (Traefik, [ADR-0013](../adr/0013-tls-traefik.md)).
 
 ### `POST /demo/login`
 
