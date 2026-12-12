@@ -4,6 +4,7 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD}
     ports:
       # Développement uniquement : joignable depuis cette machine seulement.
       - "127.0.0.1:5433:5432"
@@ -31,5 +32,103 @@ services:
       timeout: 3s
       retries: 15
 
+  # Comptes, connexion Google et jetons (ADR-0008). Applique ses migrations au démarrage.
+  auth:
+    build:
+      # Racine du dépôt : l'image a besoin de libs/common.
+      context: .
+      dockerfile: services/auth/Dockerfile
+    environment:
+      AUTH_DB_HOST: postgres
+      AUTH_DB_PORT: 5432
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      AUTH_DEMO_LOGIN: ${AUTH_DEMO_LOGIN:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8001}
+      JWT_PRIVATE_KEY_FILE: /run/secrets/jwt-private-key
+    secrets:
+      - jwt-private-key
+    ports:
+      # Développement uniquement, en attendant Traefik (seul point d'entrée, ADR-0009).
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # Pas de curl dans l'image : Python fait la requête.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8001/api/auth/health', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Serveurs, membres, invitations, channels et messages (ADR-0012).
+  # Applique ses migrations au démarrage ; publie les événements sur Redis.
+  chat:
+    build:
+      # Racine du dépôt : l'image a besoin de libs/common.
+      context: .
+      dockerfile: services/chat/Dockerfile
+    environment:
+      CHAT_DB_HOST: postgres
+      CHAT_DB_PORT: 5432
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD}
+      REDIS_URL: redis://redis:6379/0
+      AUTH_JWKS_URL: http://auth:8001/api/auth/.well-known/jwks.json
+    ports:
+      # Développement uniquement, en attendant Traefik (seul point d'entrée, ADR-0009).
+      - "127.0.0.1:8002:8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # Pas de curl dans l'image : Python fait la requête.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8002/api/chat/health', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # WebSocket /ws : pousse aux clients les événements de Redis (ADR-0006).
+  realtime:
+    build:
+      # Racine du dépôt : l'image a besoin de libs/common.
+      context: .
+      dockerfile: services/realtime/Dockerfile
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      AUTH_JWKS_URL: http://auth:8001/api/auth/.well-known/jwks.json
+      CHAT_INTERNAL_URL: http://chat:8002
+    ports:
+      # Développement uniquement, en attendant Traefik (seul point d'entrée, ADR-0009).
+      - "127.0.0.1:8004:8004"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # Pas de curl dans l'image : Python fait la requête.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8004/api/realtime/health', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   pgdata:
+
+secrets:
+  # Créée par infra/scripts/gen-jwt-key.sh, jamais commitée.
+  jwt-private-key:
+    file: ./secrets/jwt-private.pem
