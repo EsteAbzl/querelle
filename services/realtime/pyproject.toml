@@ -1,0 +1,26 @@
+[project]
+name = "querelle-realtime"
+version = "0.1.0"
+description = "Service realtime : WebSocket, pousse les événements aux clients"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "pydantic-settings",
+    "querelle-common",
+    # [standard] : uvicorn a besoin de la librairie websockets pour servir /ws.
+    "uvicorn[standard]",
+]
+
+[dependency-groups]
+dev = ["fakeredis>=2.26", "httpx2", "pytest"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+querelle-common = { path = "../../libs/common", editable = true }
+
+[tool.pytest.ini_options]
+anyio_mode = "auto"
+pythonpath = ["."]
+testpaths = ["tests"]
