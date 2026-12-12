@@ -171,9 +171,13 @@ class ClientConnection:
             return CloseCode.TRY_AGAIN_LATER
         if self.user is not None and user.user_id != self.user.user_id:
             return CloseCode.USER_CHANGED
-        event = "ws_authenticated" if self.user is None else "ws_reauthenticated"
+        renewal = self.user is not None
         self.user = user
+        event = "ws_reauthenticated" if renewal else "ws_authenticated"
         logger.info(event, extra={"fields": {"user_id": str(user.user_id)}})
+        if renewal:
+            # Filet de sécurité si un member.removed a été perdu (ADR-0010).
+            await self._hub.recheck(self)
         return None
 
     async def _receive_text(self) -> str | None:
