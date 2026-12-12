@@ -19,7 +19,7 @@ Les diagrammes sont de deux types :
 - [arc42 §6 Vue d'exécution](arc42/arc42-draft.md#6-vue-dexécution-scénarios-clés)
 - [arc42 §7 Déploiement](arc42/arc42-draft.md#7-vue-de-déploiement)
 - [arc42 §8 Concepts transverses](arc42/arc42-draft.md#8-concepts-transverses)
-- [Contrat d'API](api/README.md) (tous les fichiers)
+- [Contrat d'API](api/README.md) (tous les fichiers sauf [auth](api/auth.md))
 
 ## Points ouverts ⚠️
 
