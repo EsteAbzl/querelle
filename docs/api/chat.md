@@ -30,8 +30,8 @@ Après chaque écriture (commit), chat publie sur le topic Redis `server:{server
 | GET | `/api/servers` (mes serveurs) | `[{id, name, role, created_at}]`, `role` étant celui de l'utilisateur. Met aussi à jour son pseudo copié dans ses appartenances |
 | GET | `/api/servers/{id}/members` | `[{user_id, username, role, joined_at}]`, l'admin d'abord ; 403 si non-membre |
 | DELETE | `/api/servers/{id}/members/me` | Quitter le serveur (SRV-04) ; publie `member.removed`. Si c'est l'admin, le serveur est supprimé (channels, invitations, appartenances **et messages**) et `server.deleted` est publié |
-| POST | `/api/servers/{id}/invites` | Génère un code d'invitation |
-| POST | `/api/invites/{code}/join` | Rejoindre un serveur avec un code ; publie `member.added` |
+| POST | `/api/servers/{id}/invites` | Génère un code d'invitation (tout membre, SRV-07) : 8 caractères, utilisable autant de fois qu'on veut pendant 7 jours. Renvoie 201 `{code, server_id, expires_at}` ; 403 si non-membre |
+| POST | `/api/invites/{code}/join` | Rejoindre un serveur avec un code ; publie `member.added`. Renvoie le serveur comme `GET /api/servers` : 201, ou 200 sans rien changer si déjà membre. 404 si le code est inconnu ou expiré, 403 si le pseudo n'est pas encore choisi |
 | DELETE | `/api/servers/{id}/members/{user_id}` | Exclure un membre (MOD-01, admin) ; publie `member.removed` ; il peut revenir avec une nouvelle invitation. 400 si l'admin se vise lui-même, 404 si l'utilisateur n'est pas membre |
 
 ## Channels
