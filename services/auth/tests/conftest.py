@@ -1,9 +1,12 @@
+import httpx2
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.config import settings
+from app.db import get_db
+from app.main import app
 from app.models import Base
 
 
@@ -43,3 +46,20 @@ async def engine():
 async def session(engine):
     async with AsyncSession(engine, expire_on_commit=False) as session:
         yield session
+
+
+@pytest.fixture
+async def client(engine):
+    """Client HTTP branché sur l'application, avec la base de test."""
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def test_db():
+        async with session_factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = test_db
+    # https : le navigateur, et donc le client de test, n'envoie un cookie Secure qu'en HTTPS.
+    transport = httpx2.ASGITransport(app=app)
+    async with httpx2.AsyncClient(transport=transport, base_url="https://testserver") as client:
+        yield client
+    app.dependency_overrides.clear()

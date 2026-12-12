@@ -4,7 +4,8 @@ from fastapi import FastAPI
 from querelle_common.logs import RequestLogMiddleware, setup_logging
 
 from app.config import settings
-from app.routers import demo, jwks, session
+from app.keys import OwnKeyVerifier
+from app.routers import demo, jwks, me, session
 
 setup_logging("auth")
 logger = logging.getLogger(__name__)
@@ -13,8 +14,10 @@ logger = logging.getLogger(__name__)
 def create_app() -> FastAPI:
     app = FastAPI(title="Querelle - auth")
     app.add_middleware(RequestLogMiddleware)
+    app.state.token_verifier = OwnKeyVerifier()  # utilisé par CurrentUser
     app.include_router(jwks.router, prefix="/api/auth")
     app.include_router(session.router, prefix="/api/auth")
+    app.include_router(me.router, prefix="/api/auth")
     if settings.auth_demo_login:
         # Désactivée, la route n'existe pas du tout (404).
         app.include_router(demo.router, prefix="/api/auth")
