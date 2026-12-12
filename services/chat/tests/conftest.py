@@ -3,6 +3,9 @@ from uuid import uuid4
 
 import httpx2
 import pytest
+from querelle_common.auth import Principal, current_user
+from querelle_common.events.service import get_publisher
+from querelle_common.events.testing import RecordingPublisher
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.config import settings
@@ -34,8 +37,28 @@ async def session(engine):
 
 
 @pytest.fixture
-async def client(engine):
-    """Client HTTP branché sur l'application, avec la base de test."""
+def events():
+    """Les événements publiés pendant le test, sans Redis."""
+    return RecordingPublisher()
+
+
+@pytest.fixture
+def login():
+    """login(user_id, username) : les requêtes suivantes sont faites en son nom."""
+
+    def login(user_id, username="raph"):
+        principal = Principal(user_id=user_id, username=username)
+        app.dependency_overrides[current_user] = lambda: principal
+
+    return login
+
+
+@pytest.fixture
+async def client(engine, events):
+    """Client HTTP branché sur l'application, avec la base de test et sans Redis.
+
+    Sans appel à login, les routes /api répondent 401 comme pour un vrai visiteur.
+    """
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
 
     async def test_db():
@@ -43,6 +66,7 @@ async def client(engine):
             yield session
 
     app.dependency_overrides[get_db] = test_db
+    app.dependency_overrides[get_publisher] = lambda: events
     transport = httpx2.ASGITransport(app=app)
     async with httpx2.AsyncClient(
         transport=transport, base_url="http://testserver"
