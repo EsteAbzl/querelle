@@ -1,7 +1,7 @@
 import fakeredis
 import pytest
 from fastapi.testclient import TestClient
-from querelle_common.events import subscriber_service
+from querelle_common.events import Event, server_topic, subscriber_service
 from support import FakeChecker, FakeMembership
 
 from app.config import settings
@@ -39,3 +39,19 @@ def app(monkeypatch, redis_server):
 def client(app):
     with TestClient(app) as client:
         yield client
+
+
+@pytest.fixture
+def publish(client, redis_server):
+    """Publie un événement sur le faux Redis, comme le ferait chat."""
+
+    async def _publish(server_id, event):
+        redis = fakeredis.FakeAsyncRedis(server=redis_server, decode_responses=True)
+        await redis.publish(server_topic(server_id), event.to_json())
+        await redis.aclose()
+
+    def publish(server_id, type="message.created", **data):
+        event = Event(type=type, data={"server_id": str(server_id), **data})
+        client.portal.call(_publish, server_id, event)
+
+    return publish

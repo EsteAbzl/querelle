@@ -1,6 +1,4 @@
-import fakeredis
-import pytest
-from querelle_common.events import Event, server_topic
+from querelle_common.events import server_topic
 from support import (
     BOB_ONLY,
     CHAT_DOWN,
@@ -15,22 +13,6 @@ from support import (
 
 from app.connection import ClientConnection
 from app.protocol import CloseCode
-
-
-@pytest.fixture
-def publish(client, redis_server):
-    """Publie un événement sur le faux Redis, comme le ferait chat."""
-
-    async def _publish(server_id, event):
-        redis = fakeredis.FakeAsyncRedis(server=redis_server, decode_responses=True)
-        await redis.publish(server_topic(server_id), event.to_json())
-        await redis.aclose()
-
-    def publish(server_id, type="message.created", **data):
-        event = Event(type=type, data={"server_id": str(server_id), **data})
-        client.portal.call(_publish, server_id, event)
-
-    return publish
 
 
 def topics(app):
