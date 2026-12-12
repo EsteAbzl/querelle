@@ -2,61 +2,7 @@ import time
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
-from fastapi.websockets import WebSocketDisconnect
-from querelle_common.auth import InvalidToken, KeysUnavailable
-
-from app.config import settings
-from app.main import create_app
-from app.tokens import AuthenticatedUser
-
-ALICE = uuid4()
-BOB = uuid4()
-
-
-class FakeChecker:
-    """Remplace TokenChecker : chaque token de test correspond à un cas."""
-
-    async def check(self, token):
-        now = time.time()
-        if token == "alice":
-            return AuthenticatedUser(ALICE, "alice", now + 3600)
-        if token == "alice-short":
-            return AuthenticatedUser(ALICE, "alice", now + 0.5)
-        if token == "bob":
-            return AuthenticatedUser(BOB, "bob", now + 3600)
-        if token == "keys-down":
-            raise KeysUnavailable
-        raise InvalidToken
-
-
-@pytest.fixture
-def client(monkeypatch):
-    monkeypatch.setattr(settings, "auth_timeout", 0.3)
-    app = create_app()
-    app.state.token_checker = FakeChecker()
-    with TestClient(app) as client:
-        yield client
-
-
-def auth(token):
-    return {"op": "auth", "token": token}
-
-
-def assert_closed_with(websocket, code):
-    with pytest.raises(WebSocketDisconnect) as closed:
-        websocket.receive_json()
-    assert closed.value.code == code
-
-
-def assert_still_open(websocket):
-    # Un message illisible reçoit une erreur : la connexion est toujours là.
-    websocket.send_text("ping ?")
-    assert websocket.receive_json() == {
-        "op": "error",
-        "code": "bad_request",
-        "server_id": None,
-    }
+from support import assert_closed_with, assert_still_open, auth
 
 
 def test_no_auth_within_the_delay_closes_with_4001(client):
@@ -125,15 +71,3 @@ def test_renewing_with_an_invalid_token_closes_with_4001(client):
         websocket.send_json(auth("alice"))
         websocket.send_json(auth("faux-token"))
         assert_closed_with(websocket, 4001)
-
-
-def test_subscribe_is_not_available_yet(client):
-    server_id = str(uuid4())
-    with client.websocket_connect("/ws") as websocket:
-        websocket.send_json(auth("alice"))
-        websocket.send_json({"op": "subscribe", "server_id": server_id})
-        assert websocket.receive_json() == {
-            "op": "error",
-            "code": "unavailable",
-            "server_id": server_id,
-        }
