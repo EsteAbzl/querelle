@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     jwt_private_key_file: Path = Path("../../secrets/jwt-private.pem")
     # Connexion sans Google, pour les tests et la démo. Jamais en production.
     auth_demo_login: bool = False
+    # Client OAuth créé sur Google Cloud. Vide : auth démarre, seule la connexion Google répond 503.
+    google_client_id: str = ""
+    google_client_secret: SecretStr = SecretStr("")
+    # Adresse publique d'auth, pour l'URL de retour de Google. https://localhost derrière Traefik.
+    public_base_url: str = "http://localhost:8001"
 
     @property
     def database_url(self) -> URL:
