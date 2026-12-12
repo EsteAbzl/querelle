@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Member } from '../mocks/data'
+import type { Member } from '../types'
 
 defineProps<{ members: Member[] }>()
 </script>
