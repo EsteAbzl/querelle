@@ -7,7 +7,7 @@ from querelle_common.events.service import publisher_lifespan
 from querelle_common.logs import RequestLogMiddleware, setup_logging
 
 from app.config import settings
-from app.routers import internal, invites, servers
+from app.routers import channels, internal, invites, servers
 
 setup_logging("chat")
 logger = logging.getLogger(__name__)
@@ -29,6 +29,7 @@ def create_app() -> FastAPI:
     app.include_router(internal.router)
     app.include_router(servers.router, prefix="/api")
     app.include_router(invites.router, prefix="/api")
+    app.include_router(channels.router, prefix="/api")
 
     @app.get("/api/chat/health")
     async def health():
