@@ -78,6 +78,7 @@ Avant un `auth` valide, tout autre message ferme la connexion (4001).
 | `4002` | Token expiré sans renouvellement | Idem. |
 | `4003` | Connexion à Redis perdue ([ADR-0006](../adr/0006-broker-pub-sub.md)) | Se reconnecter (backoff) et rattraper l'historique. |
 | `4004` | Token renvoyé pour un autre utilisateur (`sub` différent) | Se reconnecter avec le bon compte. |
+| `1013` | auth injoignable : la gateway n'a encore jamais pu lire ses clés publiques et ne peut pas vérifier le token | Se reconnecter plus tard (backoff). |
 | `1001` / `1006` | Arrêt ou redémarrage de la gateway, coupure réseau | Se reconnecter (backoff) et rattraper l'historique. |
 
 La connexion est maintenue par les frames ping / pong du protocole WebSocket, envoyées par le serveur : rien à faire côté front.
