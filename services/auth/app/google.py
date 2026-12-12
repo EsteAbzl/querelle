@@ -30,6 +30,7 @@ def google() -> StarletteOAuth2App:
         client_id=settings.google_client_id,
         client_secret=settings.google_client_secret.get_secret_value(),
         # openid seulement : on ne garde que l'identifiant Google, ni e-mail ni nom.
-        client_kwargs={"scope": "openid"},
+        # timeout : Google lent ne doit pas bloquer auth (arc42 §8.3).
+        client_kwargs={"scope": "openid", "timeout": 2},
         **GOOGLE_ENDPOINTS,
     )
