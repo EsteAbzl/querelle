@@ -38,9 +38,9 @@ Après chaque écriture (commit), chat publie sur le topic Redis `server:{server
 
 | Méthode | Route | Remarque |
 | --- | --- | --- |
-| POST | `/api/servers/{id}/channels` | Ajouter un channel (CH-01, admin) ; publie `channel.created` |
-| GET | `/api/servers/{id}/channels` | — |
-| PATCH | `/api/channels/{id}` | Renommer un channel (CH-02, admin) ; publie `channel.renamed` |
+| POST | `/api/servers/{id}/channels` | Ajouter un channel (CH-01, admin) ; publie `channel.created`. `{name}` : 1 à 30 caractères, espaces autour retirés, unique dans le serveur (409 sinon). Renvoie 201 `{id, server_id, name, created_at}` |
+| GET | `/api/servers/{id}/channels` | `[{id, server_id, name, created_at}]`, du plus ancien (`general`) au plus récent ; 403 si non-membre |
+| PATCH | `/api/channels/{id}` | Renommer un channel (CH-02, admin) ; publie `channel.renamed` (rien si le nom ne change pas). `{name}` : mêmes règles qu'à la création. 404 si le channel n'existe pas |
 
 ## Messages
 
