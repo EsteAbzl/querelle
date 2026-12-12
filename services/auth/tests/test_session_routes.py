@@ -1,28 +1,8 @@
-import httpx2
 import jwt
 import pytest
-from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.db import get_db
-from app.main import app
 from app.models import User
 from app.sessions import create_session
-
-
-@pytest.fixture
-async def client(engine):
-    session_factory = async_sessionmaker(engine, expire_on_commit=False)
-
-    async def test_db():
-        async with session_factory() as session:
-            yield session
-
-    app.dependency_overrides[get_db] = test_db
-    # https : le navigateur, et donc le client de test, n'envoie un cookie Secure qu'en HTTPS.
-    transport = httpx2.ASGITransport(app=app)
-    async with httpx2.AsyncClient(transport=transport, base_url="https://testserver") as client:
-        yield client
-    app.dependency_overrides.clear()
 
 
 @pytest.fixture
