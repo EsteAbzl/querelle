@@ -39,12 +39,19 @@ class Principal:
 class AccessTokenVerifier:
     """Vérifie les access tokens avec les clés publiques d'auth. Une instance par service."""
 
-    def __init__(self, jwks_url: str):
+    def __init__(self, jwks_url: str | None):
         self._jwks_url = jwks_url
         self._keys: dict[str, jwt.PyJWK] = {}
         self._fetched_at = float("-inf")
         self._attempted_at = float("-inf")
         self._lock = asyncio.Lock()
+
+    @classmethod
+    def with_jwks(cls, jwks: dict) -> "AccessTokenVerifier":
+        """Vérifie avec ces clés, sans jamais rien télécharger : pour auth lui-même."""
+        verifier = cls(jwks_url=None)
+        verifier._keys = {key.key_id: key for key in jwt.PyJWKSet.from_dict(jwks).keys}
+        return verifier
 
     async def verify(self, token: str) -> Principal:
         try:
@@ -78,6 +85,8 @@ class AccessTokenVerifier:
         return self._keys[kid]
 
     def _should_fetch(self, kid: str | None) -> bool:
+        if self._jwks_url is None:
+            return False
         now = monotonic()
         outdated = now - self._fetched_at > KEYS_TTL
         return (outdated or kid not in self._keys) and (

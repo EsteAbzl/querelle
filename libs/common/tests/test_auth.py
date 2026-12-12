@@ -246,3 +246,16 @@ def test_protected_route_answers_503_when_keys_are_unavailable(client, server):
     response = client.get("/whoami", headers={"Authorization": f"Bearer {make_token()}"})
 
     assert response.status_code == 503
+
+
+async def test_verifier_with_given_keys_never_calls_auth(server, clock, caplog):
+    verifier = AccessTokenVerifier.with_jwks(server.jwks())
+
+    await verifier.verify(make_token())
+    clock.now += 3600
+    await verifier.verify(make_token())
+    with pytest.raises(InvalidToken):
+        await verifier.verify(make_token(kid="inconnue"))
+
+    assert server.calls == 0
+    assert not caplog.records  # pas de « jwks_fetch_failed »
