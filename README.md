@@ -26,3 +26,13 @@ echo "VITE_API_URL=http://localhost:8080" > .env
 npm install
 npm run dev
 ```
+
+## Lancer realtime (WIP)
+
+Service WebSocket ([contrat](docs/api/realtime.md)). Redis démarre avec lui :
+
+```bash
+docker compose up --build realtime
+```
+
+Puis `ws://localhost:8004/ws` (santé : http://localhost:8004/api/realtime/health). Tant qu'auth et chat ne sont pas dans le compose, un token ne peut pas être vérifié : la connexion est fermée (4001 ou 1013).
