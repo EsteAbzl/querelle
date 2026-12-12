@@ -8,6 +8,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+from querelle_common.events import Event
 
 
 class CloseCode(IntEnum):
@@ -16,8 +17,9 @@ class CloseCode(IntEnum):
     TOKEN_EXPIRED = 4002  # token expiré sans renouvellement
     REDIS_LOST = 4003  # connexion à Redis perdue (ADR-0006)
     USER_CHANGED = 4004  # token renvoyé pour un autre utilisateur
-    # Standard WebSocket : auth n'a encore jamais donné ses clés publiques,
-    # impossible de vérifier le token. Le front se reconnecte plus tard.
+    # Standard WebSocket « réessayer plus tard » : auth n'a encore jamais donné
+    # ses clés publiques (token invérifiable), ou le client ne lit pas assez vite
+    # les événements qu'on lui envoie. Le front se reconnecte plus tard.
     TRY_AGAIN_LATER = 1013
 
 
@@ -60,3 +62,18 @@ def error(code: str, server_id: UUID | None = None) -> dict[str, Any]:
         "code": code,
         "server_id": str(server_id) if server_id else None,
     }
+
+
+def subscribed(server_id: UUID) -> dict[str, Any]:
+    return {"op": "subscribed", "server_id": str(server_id)}
+
+
+def unsubscribed(
+    server_id: UUID, reason: Literal["requested", "removed"]
+) -> dict[str, Any]:
+    return {"op": "unsubscribed", "server_id": str(server_id), "reason": reason}
+
+
+def event_message(event: Event) -> dict[str, Any]:
+    """Événement Redis transmis au client : seulement type et data."""
+    return {"op": "event", "type": event.type, "data": event.data}
