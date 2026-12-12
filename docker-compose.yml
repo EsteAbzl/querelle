@@ -1,13 +1,59 @@
 services:
+  # Seul point d'entrée, seul conteneur publié (ADR-0009). Termine TLS avec un certificat
+  # auto-signé qu'il génère lui-même ; le port 80 redirige vers 443 (ADR-0013).
+  # Les routes sont déclarées par les labels de chaque service.
+  traefik:
+    image: traefik:v3.6
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      # Seuls les conteneurs marqués traefik.enable=true sont routés.
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure.http.tls=true
+      # Pour le healthcheck ci-dessous ; non publié.
+      - --ping=true
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # Lecture seule : Traefik y découvre les conteneurs. Accès sensible à l'hôte,
+      # à ne pas reproduire en production (ADR-0009).
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Fichiers statiques du front, servis par nginx (ADR-0011). Tout ce qui n'est ni
+  # l'API ni la WebSocket arrive ici.
+  front:
+    build: ./frontend
+    restart: unless-stopped
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.front.rule: PathPrefix(`/`)
+      # Priorité la plus basse : les règles des services passent avant.
+      traefik.http.routers.front.priority: "1"
+      traefik.http.routers.front.entrypoints: websecure
+      traefik.http.services.front.loadbalancer.server.port: "3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   postgres:
     image: postgres:18
+    restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
       CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD}
-    ports:
-      # Développement uniquement : joignable depuis cette machine seulement.
-      - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql
       - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
@@ -21,11 +67,9 @@ services:
   # Bus d'événements Pub/Sub : chat publie, realtime s'abonne (ADR-0006).
   redis:
     image: redis:8
+    restart: unless-stopped
     # Pub/Sub uniquement : rien à sauvegarder sur disque.
     command: ["redis-server", "--save", "", "--appendonly", "no"]
-    ports:
-      # Développement uniquement : joignable depuis cette machine seulement.
-      - "127.0.0.1:6380:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
@@ -38,6 +82,17 @@ services:
       # Racine du dépôt : l'image a besoin de libs/common.
       context: .
       dockerfile: services/auth/Dockerfile
+    restart: unless-stopped
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.auth.rule: PathPrefix(`/api/auth`)
+      traefik.http.routers.auth.entrypoints: websecure
+      traefik.http.routers.auth.middlewares: ratelimit
+      traefik.http.services.auth.loadbalancer.server.port: "8001"
+      # Limite par adresse IP, partagée par les routes de l'API et la WebSocket (ADR-0009).
+      # Déclarée ici, utilisée aussi par chat et realtime : 50 requêtes/s, rafale de 100.
+      traefik.http.middlewares.ratelimit.ratelimit.average: "50"
+      traefik.http.middlewares.ratelimit.ratelimit.burst: "100"
     environment:
       AUTH_DB_HOST: postgres
       AUTH_DB_PORT: 5432
@@ -45,13 +100,10 @@ services:
       AUTH_DEMO_LOGIN: ${AUTH_DEMO_LOGIN:-false}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8001}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://localhost}
       JWT_PRIVATE_KEY_FILE: /run/secrets/jwt-private-key
     secrets:
       - jwt-private-key
-    ports:
-      # Développement uniquement, en attendant Traefik (seul point d'entrée, ADR-0009).
-      - "127.0.0.1:8001:8001"
     depends_on:
       postgres:
         condition: service_healthy
@@ -73,15 +125,22 @@ services:
       # Racine du dépôt : l'image a besoin de libs/common.
       context: .
       dockerfile: services/chat/Dockerfile
+    restart: unless-stopped
+    labels:
+      traefik.enable: "true"
+      # Une seule règle pour chat (ADR-0012). /internal/* n'y est pas : jamais routé.
+      traefik.http.routers.chat.rule: >-
+        PathPrefix(`/api/servers`) || PathPrefix(`/api/invites`) ||
+        PathPrefix(`/api/channels`) || PathPrefix(`/api/messages`)
+      traefik.http.routers.chat.entrypoints: websecure
+      traefik.http.routers.chat.middlewares: ratelimit
+      traefik.http.services.chat.loadbalancer.server.port: "8002"
     environment:
       CHAT_DB_HOST: postgres
       CHAT_DB_PORT: 5432
       CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD}
       REDIS_URL: redis://redis:6379/0
       AUTH_JWKS_URL: http://auth:8001/api/auth/.well-known/jwks.json
-    ports:
-      # Développement uniquement, en attendant Traefik (seul point d'entrée, ADR-0009).
-      - "127.0.0.1:8002:8002"
     depends_on:
       postgres:
         condition: service_healthy
@@ -104,13 +163,18 @@ services:
       # Racine du dépôt : l'image a besoin de libs/common.
       context: .
       dockerfile: services/realtime/Dockerfile
+    restart: unless-stopped
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.realtime.rule: Path(`/ws`)
+      traefik.http.routers.realtime.entrypoints: websecure
+      # Ne limite que l'ouverture des connexions, pas les messages qui y passent.
+      traefik.http.routers.realtime.middlewares: ratelimit
+      traefik.http.services.realtime.loadbalancer.server.port: "8004"
     environment:
       REDIS_URL: redis://redis:6379/0
       AUTH_JWKS_URL: http://auth:8001/api/auth/.well-known/jwks.json
       CHAT_INTERNAL_URL: http://chat:8002
-    ports:
-      # Développement uniquement, en attendant Traefik (seul point d'entrée, ADR-0009).
-      - "127.0.0.1:8004:8004"
     depends_on:
       redis:
         condition: service_healthy

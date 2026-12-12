@@ -1,0 +1,20 @@
+# Développement uniquement : publie les ports des services sur cette machine, pour lancer
+# le front avec Vite (npm run dev), un service hors de Docker ou les tests.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+# Sans ce fichier, seul Traefik est publié (ADR-0009).
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5433:5432"
+  redis:
+    ports:
+      - "127.0.0.1:6380:6379"
+  auth:
+    ports:
+      - "127.0.0.1:8001:8001"
+  chat:
+    ports:
+      - "127.0.0.1:8002:8002"
+  realtime:
+    ports:
+      - "127.0.0.1:8004:8004"
