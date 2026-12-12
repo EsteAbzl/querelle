@@ -4,11 +4,13 @@ Connexion Google, comptes, pseudo et jetons (JWT + refresh token). Routes : [con
 
 ## Lancer avec Docker
 
-Après les étapes 1 et 2 ci-dessous (`.env` et clé) : migrations comprises, sur http://localhost:8001.
+Après les étapes 1 et 2 ci-dessous (`.env` et clé), migrations comprises :
 
 ```bash
-docker compose up -d --build auth
+docker compose up -d --build
 ```
+
+auth répond alors derrière Traefik, sur https://localhost/api/auth. Pour le joindre aussi directement sur http://localhost:8001, ajouter `-f docker-compose.yml -f docker-compose.dev.yml` ([README racine](../../README.md#développer)).
 
 ## Lancer en local
 
@@ -24,7 +26,7 @@ Prérequis : [uv](https://docs.astral.sh/uv/), Docker, openssl. Toutes les comma
    ```
 3. PostgreSQL, publié sur `127.0.0.1:5433` :
    ```bash
-   docker compose up -d postgres
+   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
    ```
    Au premier démarrage, [init.sh](../../infra/postgres/init.sh) crée l'utilisateur `auth` et les bases `auth_db` et `auth_test_db`. Il ne tourne que sur un volume vide : après un changement de `AUTH_DB_PASSWORD`, repartir de zéro avec `docker compose down -v` (efface les données).
 4. Tables, puis serveur sur http://localhost:8001 (documentation interactive sur `/docs`) :
@@ -47,8 +49,8 @@ Le cookie refresh est `Secure` : utiliser `http://localhost`, pas `http://127.0.
 ### Avec Google
 
 1. Sur https://console.cloud.google.com : créer un projet, puis **API et services > Écran de consentement OAuth** (type « Externe », s'ajouter comme utilisateur test).
-2. **Identifiants > Créer des identifiants > ID client OAuth**, type « Application Web », URI de redirection autorisée : `http://localhost:8001/api/auth/google/callback` (`PUBLIC_BASE_URL` + `/api/auth/google/callback`).
-3. Mettre l'ID et le code secret dans `.env` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`), relancer auth, ouvrir http://localhost:8001/api/auth/google/login.
+2. **Identifiants > Créer des identifiants > ID client OAuth**, type « Application Web », URI de redirection autorisée : `https://localhost/api/auth/google/callback` (`PUBLIC_BASE_URL` + `/api/auth/google/callback`). Hors de Docker, sans Traefik : `http://localhost:8001/api/auth/google/callback`, avec `PUBLIC_BASE_URL=http://localhost:8001` dans `.env`.
+3. Mettre l'ID et le code secret dans `.env` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`), relancer auth, ouvrir https://localhost/api/auth/google/login.
 
 Sans client Google, auth démarre quand même : seules les routes Google répondent 503.
 
