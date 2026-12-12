@@ -39,4 +39,4 @@ Service WebSocket ([contrat](docs/api/realtime.md)). Redis démarre avec lui :
 docker compose up --build realtime
 ```
 
-Puis `ws://localhost:8004/ws` (santé : http://localhost:8004/api/realtime/health). Tant qu'auth et chat ne sont pas dans le compose, un token ne peut pas être vérifié : la connexion est fermée (4001 ou 1013).
+Puis `ws://localhost:8004/ws` (santé : http://localhost:8004/api/realtime/health). Pour un token valide, lancer aussi auth (`docker compose up -d --build auth realtime`, voir [son README](services/auth/README.md)). Tant que chat n'est pas dans le compose, `subscribe` répond `unavailable`.

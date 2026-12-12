@@ -2,6 +2,14 @@
 
 Connexion Google, comptes, pseudo et jetons (JWT + refresh token). Routes : [contrat d'API](../../docs/api/auth.md). Choix des jetons : [ADR-0008](../../docs/adr/0008-authentification-jwt.md).
 
+## Lancer avec Docker
+
+Après les étapes 1 et 2 ci-dessous (`.env` et clé) : migrations comprises, sur http://localhost:8001.
+
+```bash
+docker compose up -d --build auth
+```
+
 ## Lancer en local
 
 Prérequis : [uv](https://docs.astral.sh/uv/), Docker, openssl. Toutes les commandes partent de la racine du dépôt, sauf indication contraire.
@@ -76,6 +84,6 @@ async def list_servers(user: CurrentUser):  # 401 si le token est absent ou inva
 
 ## Limites connues
 
-- Pas encore de Dockerfile ni de service `auth` dans `docker-compose.yml` : migrations et lancement à la main.
+- Les migrations sont appliquées au démarrage du conteneur : correct tant qu'il n'y a qu'une instance d'auth.
 - Une seule clé de signature : la changer déconnecte tout le monde (les access tokens en cours deviennent invalides, les refresh tokens restent bons).
 - Le secret du cookie `google_login` est tiré au démarrage : redémarrer auth pendant une connexion Google la fait échouer (`/login?error=google`).
