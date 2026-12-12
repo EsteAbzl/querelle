@@ -7,6 +7,7 @@ from querelle_common.events.service import publisher_lifespan
 from querelle_common.logs import RequestLogMiddleware, setup_logging
 
 from app.config import settings
+from app.routers import internal
 
 setup_logging("chat")
 logger = logging.getLogger(__name__)
@@ -24,6 +25,8 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestLogMiddleware)
     # Vérifie les tokens avec les clés publiques d'auth (utilisé par CurrentUser).
     app.state.token_verifier = AccessTokenVerifier(settings.auth_jwks_url)
+
+    app.include_router(internal.router)
 
     @app.get("/api/chat/health")
     async def health():
