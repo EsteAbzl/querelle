@@ -5,8 +5,14 @@ quel que soit le nombre de WebSockets intéressées. Le hub garde le détail :
 - pour chaque serveur, les connexions abonnées (qui reçoivent ses événements) ;
 - combien de connexions ont besoin du topic, abonnements en cours compris.
   Quand ce nombre retombe à 0, l'instance se désabonne de Redis.
+
+Révocations (ADR-0010) : member.removed et server.deleted désabonnent aussitôt
+les connexions concernées, y compris un subscribe en cours de vérification.
+À chaque renouvellement du token, l'appartenance de chaque abonnement est
+revérifiée : filet de sécurité si un de ces événements a été perdu.
 """
 
+import asyncio
 import json
 import logging
 from collections import Counter
@@ -47,6 +53,9 @@ class Hub:
         self._clients: set[Client] = set()  # toutes les connexions authentifiées
         self._listeners: dict[UUID, set[Client]] = {}  # abonnés de chaque serveur
         self._needed: Counter[UUID] = Counter()  # abonnés + abonnements en cours
+        # Subscribe en attente de la réponse de chat -> True s'il a été révoqué
+        # entre-temps (member.removed ou server.deleted reçu pendant la question).
+        self._checking: dict[tuple[UUID, Client], bool] = {}
 
     def connect(self, client: Client) -> None:
         self._clients.add(client)
@@ -76,8 +85,13 @@ class Hub:
             except SubscribeFailed:
                 client.send_json(error("unavailable", server_id))
                 return
-            answer = await self._membership.check(server_id, client.user.user_id)
-            if answer is Membership.NOT_MEMBER:
+            # Redis confirmé : une révocation publiée à partir d'ici nous parviendra.
+            self._checking[server_id, client] = False
+            try:
+                answer = await self._membership.check(server_id, client.user.user_id)
+            finally:
+                revoked = self._checking.pop((server_id, client))
+            if revoked or answer is Membership.NOT_MEMBER:
                 client.send_json(error("forbidden", server_id))
                 return
             if answer is Membership.UNAVAILABLE:
@@ -98,6 +112,23 @@ class Hub:
         # Répond même s'il n'était pas abonné : le client voulait ce résultat.
         client.send_json(unsubscribed(server_id, "requested"))
 
+    async def recheck(self, client: Client) -> None:
+        """Token renouvelé : revérifie auprès de chat chaque abonnement du client.
+
+        Désabonne (removed) des serveurs dont il n'est plus membre. Si chat ne
+        répond pas, l'abonnement est gardé (ADR-0010).
+        """
+        assert client.user is not None
+        user_id = client.user.user_id
+        server_ids = [sid for sid, ls in self._listeners.items() if client in ls]
+        # Toutes les questions partent en même temps.
+        answers = await asyncio.gather(
+            *(self._membership.check(sid, user_id) for sid in server_ids)
+        )
+        for server_id, answer in zip(server_ids, answers, strict=True):
+            if answer is Membership.NOT_MEMBER:
+                await self._revoke(client, server_id, cause="recheck")
+
     async def relay(self, topic: str, event: Event) -> None:
         """Handler de l'EventSubscriber : transmet l'événement aux abonnés.
 
@@ -106,6 +137,12 @@ class Hub:
         server_id = _parse_server_id(topic)
         if server_id is None:
             return
+        if event.type == "server.deleted":
+            await self._server_deleted(server_id)
+            return  # pas de relais : chaque abonné reçoit unsubscribed
+        if event.type == "member.removed":
+            # D'abord désabonner le membre retiré, puis prévenir les autres.
+            await self._member_removed(server_id, event.data.get("user_id"))
         listeners = self._listeners.get(server_id)
         if not listeners:
             return
@@ -123,6 +160,42 @@ class Hub:
         )
         for client in list(self._clients):
             client.stop(CloseCode.REDIS_LOST)
+
+    async def _member_removed(self, server_id: UUID, user_id: object) -> None:
+        def is_removed(client: Client) -> bool:
+            return client.user is not None and str(client.user.user_id) == user_id
+
+        for key in self._checking:
+            if key[0] == server_id and is_removed(key[1]):
+                self._checking[key] = True
+        for client in list(self._listeners.get(server_id, ())):
+            if is_removed(client):
+                await self._revoke(client, server_id, cause="member.removed")
+
+    async def _server_deleted(self, server_id: UUID) -> None:
+        for key in self._checking:
+            if key[0] == server_id:
+                self._checking[key] = True
+        for client in list(self._listeners.get(server_id, ())):
+            await self._revoke(client, server_id, cause="server.deleted")
+
+    async def _revoke(self, client: Client, server_id: UUID, *, cause: str) -> None:
+        """Le client n'a plus le droit d'écouter ce serveur."""
+        if client not in self._listeners.get(server_id, ()):
+            return  # déjà parti entre-temps
+        client.send_json(unsubscribed(server_id, "removed"))
+        user_id = str(client.user.user_id) if client.user else None
+        logger.info(
+            "ws_unsubscribed_removed",
+            extra={
+                "fields": {
+                    "server_id": str(server_id),
+                    "user_id": user_id,
+                    "cause": cause,
+                }
+            },
+        )
+        await self._remove(client, server_id)
 
     async def _remove(self, client: Client, server_id: UUID) -> None:
         listeners = self._listeners[server_id]
