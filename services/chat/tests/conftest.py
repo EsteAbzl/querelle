@@ -1,8 +1,14 @@
+from types import SimpleNamespace
+from uuid import uuid4
+
+import httpx2
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.config import settings
-from app.models import Base
+from app.db import get_db
+from app.main import app
+from app.models import Base, Channel, Membership, Server
 
 
 @pytest.fixture
@@ -25,3 +31,46 @@ async def engine():
 async def session(engine):
     async with AsyncSession(engine, expire_on_commit=False) as session:
         yield session
+
+
+@pytest.fixture
+async def client(engine):
+    """Client HTTP branché sur l'application, avec la base de test."""
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def test_db():
+        async with session_factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = test_db
+    transport = httpx2.ASGITransport(app=app)
+    async with httpx2.AsyncClient(
+        transport=transport, base_url="http://testserver"
+    ) as client:
+        yield client
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+async def server(session):
+    """Un serveur enregistré, avec un admin, un membre et un channel general."""
+    server = Server(name="Querelle")
+    session.add(server)
+    await session.flush()
+    admin_id, user_id = uuid4(), uuid4()
+    general = Channel(server_id=server.id, name="general")
+    session.add_all(
+        [
+            Membership(
+                server_id=server.id, user_id=admin_id, username="admin", role="admin"
+            ),
+            Membership(
+                server_id=server.id, user_id=user_id, username="user", role="user"
+            ),
+            general,
+        ]
+    )
+    await session.commit()
+    return SimpleNamespace(
+        id=server.id, admin_id=admin_id, user_id=user_id, channel_id=general.id
+    )
