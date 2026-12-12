@@ -1,0 +1,47 @@
+// Shapes returned by the API (docs/api/).
+
+/** Current user, from GET /api/auth/me. */
+export interface Me {
+  id: string
+  /** null until the user has picked a username. */
+  username: string | null
+  created_at: string
+}
+
+/** From POST /api/auth/refresh. */
+export interface TokenResponse {
+  access_token: string
+  token_type: 'Bearer'
+  /** Lifetime in seconds. */
+  expires_in: number
+}
+
+export interface Server {
+  id: string
+  name: string
+}
+
+export interface Channel {
+  id: string
+  server_id: string
+  name: string
+  created_at: string
+}
+
+export type Role = 'admin' | 'user'
+
+export interface Member {
+  user_id: string
+  username: string
+  role: Role
+}
+
+export interface Message {
+  id: string
+  server_id: string
+  channel_id: string
+  author_id: string
+  author_username: string
+  content: string
+  created_at: string
+}
