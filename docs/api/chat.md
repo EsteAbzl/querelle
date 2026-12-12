@@ -26,13 +26,13 @@ Après chaque écriture (commit), chat publie sur le topic Redis `server:{server
 
 | Méthode | Route | Remarque |
 | --- | --- | --- |
-| POST | `/api/servers` | Le créateur devient l'unique `admin` du serveur (pas de nomination d'autres admins dans le MVP) ; un channel `general` est créé |
-| GET | `/api/servers` (mes serveurs) | — |
-| GET | `/api/servers/{id}/members` | — |
+| POST | `/api/servers` | `{name}` (1 à 50 caractères, espaces autour retirés). Le créateur devient l'unique `admin` du serveur (pas de nomination d'autres admins dans le MVP) ; un channel `general` est créé. 403 si le pseudo n'est pas encore choisi. Renvoie 201 `{id, name, role, created_at}` |
+| GET | `/api/servers` (mes serveurs) | `[{id, name, role, created_at}]`, `role` étant celui de l'utilisateur. Met aussi à jour son pseudo copié dans ses appartenances |
+| GET | `/api/servers/{id}/members` | `[{user_id, username, role, joined_at}]`, l'admin d'abord ; 403 si non-membre |
 | DELETE | `/api/servers/{id}/members/me` | Quitter le serveur (SRV-04) ; publie `member.removed`. Si c'est l'admin, le serveur est supprimé (channels, invitations, appartenances **et messages**) et `server.deleted` est publié |
 | POST | `/api/servers/{id}/invites` | Génère un code d'invitation |
 | POST | `/api/invites/{code}/join` | Rejoindre un serveur avec un code ; publie `member.added` |
-| DELETE | `/api/servers/{id}/members/{user_id}` | Exclure un membre (MOD-01, admin) ; publie `member.removed` ; il peut revenir avec une nouvelle invitation |
+| DELETE | `/api/servers/{id}/members/{user_id}` | Exclure un membre (MOD-01, admin) ; publie `member.removed` ; il peut revenir avec une nouvelle invitation. 400 si l'admin se vise lui-même, 404 si l'utilisateur n'est pas membre |
 
 ## Channels
 
