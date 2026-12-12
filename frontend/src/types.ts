@@ -50,3 +50,31 @@ export interface Message {
   content: string
   created_at: string
 }
+
+/** From POST /api/servers/{id}/invites. */
+export interface Invite {
+  code: string
+}
+
+/**
+ * Events relayed by realtime as `{ "op": "event", type, data }` (docs/api/realtime.md).
+ * The store applies them with `applyEvent`.
+ */
+export type ChatEvent =
+  | { type: 'message.created'; data: Message }
+  | { type: 'message.deleted'; data: { id: string; server_id: string; channel_id: string } }
+  | {
+      type: 'member.added'
+      data: { server_id: string; user_id: string; username: string; role: Role }
+    }
+  | { type: 'member.removed'; data: { server_id: string; user_id: string } }
+  | {
+      type: 'channel.created'
+      data: { server_id: string; channel_id: string; name: string; created_at: string }
+    }
+  | { type: 'channel.renamed'; data: { server_id: string; channel_id: string; name: string } }
+  /**
+   * Documented as never relayed (realtime sends `unsubscribed` instead), but the
+   * relay does not filter it yet (feat/realtime-subscriptions): handled defensively.
+   */
+  | { type: 'server.deleted'; data: { server_id: string } }
