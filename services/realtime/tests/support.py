@@ -1,5 +1,7 @@
 """Faux services et petits outils partagés par les tests de la WebSocket."""
 
+import asyncio
+import threading
 import time
 from uuid import uuid4
 
@@ -36,12 +38,26 @@ class FakeChecker:
 
 
 class FakeMembership:
-    """Remplace MembershipClient : chat tel qu'il répondrait."""
+    """Remplace MembershipClient : chat tel qu'il répondrait.
 
-    members = {SERVER: {ALICE, BOB}, OTHER_SERVER: {ALICE, BOB}, BOB_ONLY: {BOB}}
+    Les tests peuvent changer members, couper chat (down) ou ralentir la
+    réponse (slow) pour publier un événement pendant la vérification.
+    """
+
+    def __init__(self):
+        self.members = {
+            SERVER: {ALICE, BOB},
+            OTHER_SERVER: {ALICE, BOB},
+            BOB_ONLY: {BOB},
+        }
+        self.down = False
+        self.slow = 0.0  # secondes d'attente avant de répondre
+        self.asked = threading.Event()  # une question est arrivée
 
     async def check(self, server_id, user_id):
-        if server_id == CHAT_DOWN:
+        self.asked.set()
+        await asyncio.sleep(self.slow)
+        if self.down or server_id == CHAT_DOWN:
             return Membership.UNAVAILABLE
         if user_id in self.members.get(server_id, ()):
             return Membership.MEMBER
