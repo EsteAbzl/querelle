@@ -16,6 +16,11 @@ export interface TokenResponse {
   expires_in: number
 }
 
+/** From POST /api/auth/demo/login: the front then asks for a username. */
+export interface DemoLoginResponse {
+  needs_username: boolean
+}
+
 export interface Server {
   id: string
   name: string
