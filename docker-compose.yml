@@ -4,6 +4,7 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD}
     ports:
       # Développement uniquement : joignable depuis cette machine seulement.
       - "127.0.0.1:5433:5432"
