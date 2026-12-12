@@ -5,6 +5,10 @@ Le réseau social des Hooligans (projet d'architecture logiciel et cloud-front)
 
 Voir [docs/README.md](docs/README.md) : architecture (arc42), contrat d'API et ADR.
 
+## Services
+
+- [auth](services/auth/README.md) : connexion Google, comptes et jetons.
+
 ## Lancer le frontend (WIP)
 
 Le frontend est en cours de développement : seul le squelette Vue est en place, sans backend.
