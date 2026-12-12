@@ -3,12 +3,20 @@
 Ignorés si Redis n'est pas joignable : les autres tests utilisent fakeredis.
 """
 
+import asyncio
 import os
 
 import pytest
 from redis.exceptions import RedisError
 
-from querelle_common.events import Event, EventPublisher, create_redis, server_topic
+from querelle_common.events import (
+    Event,
+    EventPublisher,
+    EventSubscriber,
+    create_redis,
+    create_subscriber_redis,
+    server_topic,
+)
 
 # Port publié en local par le docker compose (127.0.0.1:6380).
 REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6380/0")
@@ -50,3 +58,63 @@ async def test_un_seul_abonne_compte(redis):
 
     assert await redis.publish(topic, Event(type="a").to_json()) == 1
     await pubsub.aclose()
+
+
+@pytest.fixture
+async def subscriber_redis(redis):
+    # Dépend de `redis` : ignoré lui aussi si Redis n'est pas joignable.
+    client = create_subscriber_redis(REDIS_URL)
+    yield client
+    await client.aclose()
+
+
+async def test_subscriber_confirme_puis_recoit(redis, subscriber_redis):
+    topic = server_topic("integration-subscriber")
+    received = asyncio.Queue()
+
+    async def on_lost():
+        pass
+
+    sub = EventSubscriber(subscriber_redis)
+    task = asyncio.create_task(sub.run(lambda t, e: received.put((t, e)), on_lost))
+    try:
+        await sub.subscribe(topic)
+        # Abonnement confirmé : le PUBLISH qui suit est forcément reçu.
+        event = Event(
+            type="member.removed", data={"server_id": "integration-subscriber"}
+        )
+        assert await redis.publish(topic, event.to_json()) == 1
+        async with asyncio.timeout(2):
+            assert await received.get() == (topic, event)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await sub.aclose()
+
+
+async def test_subscriber_detecte_la_coupure(redis, subscriber_redis):
+    topic = server_topic("integration-coupure")
+    lost = asyncio.Event()
+
+    async def handler(t, e):
+        pass
+
+    async def on_lost():
+        lost.set()
+
+    sub = EventSubscriber(subscriber_redis)
+    task = asyncio.create_task(sub.run(handler, on_lost))
+    try:
+        await sub.subscribe(topic)
+        # Redis ferme la connexion d'abonnement, comme lors d'un redémarrage.
+        await redis.client_kill_filter(_type="pubsub")
+        async with asyncio.timeout(3):
+            await lost.wait()
+        assert sub.topics == frozenset()
+        # Redis est toujours là : on peut se réabonner.
+        await sub.subscribe(topic)
+        assert sub.topics == {topic}
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await sub.aclose()
