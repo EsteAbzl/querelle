@@ -1,0 +1,12 @@
+# Contexte de build des services Python (la racine du dépôt) :
+# on n'envoie pas à Docker ce qui est local ou régénéré dans l'image.
+.git
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/tests
+.env
+.env.*
+frontend
+docs
