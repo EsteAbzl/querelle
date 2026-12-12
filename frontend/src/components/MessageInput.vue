@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import BaseButton from './base/BaseButton.vue'
 
 defineProps<{ channelName: string }>()
 
@@ -15,11 +16,18 @@ const draft = ref('')
       :placeholder="`Message #${channelName}`"
       :aria-label="`Message #${channelName}`"
     />
-    <button class="send" type="submit" aria-label="Envoyer" :disabled="!draft.trim()">
+    <BaseButton
+      class="send"
+      type="submit"
+      variant="ghost"
+      icon
+      aria-label="Envoyer"
+      :disabled="!draft.trim()"
+    >
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
         <path d="M3 11 21 3l-8 18-2-8-8-2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
       </svg>
-    </button>
+    </BaseButton>
   </form>
 </template>
 
@@ -38,16 +46,10 @@ const draft = ref('')
   font: inherit;
   padding: 8px var(--gap);
   border: var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 .send {
   color: var(--accent);
-  display: flex;
-}
-
-.send:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 </style>
