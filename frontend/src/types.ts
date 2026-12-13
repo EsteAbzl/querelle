@@ -21,9 +21,14 @@ export interface DemoLoginResponse {
   needs_username: boolean
 }
 
+export type Role = 'admin' | 'user'
+
 export interface Server {
   id: string
   name: string
+  /** Role of the current user on this server. */
+  role: Role
+  created_at: string
 }
 
 export interface Channel {
@@ -33,12 +38,11 @@ export interface Channel {
   created_at: string
 }
 
-export type Role = 'admin' | 'user'
-
 export interface Member {
   user_id: string
   username: string
   role: Role
+  joined_at: string
 }
 
 export interface Message {
@@ -53,7 +57,10 @@ export interface Message {
 
 /** From POST /api/servers/{id}/invites. */
 export interface Invite {
+  /** 8 characters, usable any number of times until expires_at (7 days). */
   code: string
+  server_id: string
+  expires_at: string
 }
 
 /**
