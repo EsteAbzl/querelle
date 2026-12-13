@@ -3,13 +3,26 @@ import type { Channel, Message } from '../../types'
 import MessageInput from './MessageInput.vue'
 import MessageList from './MessageList.vue'
 
-defineProps<{ channel: Channel; messages: Message[]; currentUserId: string }>()
+defineProps<{
+  channel: Channel
+  messages: Message[]
+  loading: boolean
+  error: string | null
+  currentUserId: string | null
+}>()
+defineEmits<{ retry: [] }>()
 </script>
 
 <template>
   <section class="channel-panel">
     <h2 class="title">#{{ channel.name }}</h2>
-    <MessageList :messages="messages" :current-user-id="currentUserId" />
+    <MessageList
+      :messages
+      :loading
+      :error
+      :current-user-id="currentUserId"
+      @retry="$emit('retry')"
+    />
     <MessageInput :channel-name="channel.name" />
   </section>
 </template>

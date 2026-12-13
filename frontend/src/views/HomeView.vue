@@ -1,41 +1,136 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+// The active server is the first one until routes exist.
+
+import { computed, onMounted, ref } from 'vue'
+import { errorMessage } from '../api/errors'
 import AppHeader from '../components/AppHeader.vue'
+import BaseState from '../components/base/BaseState.vue'
 import ChannelPanel from '../components/chat/ChannelPanel.vue'
 import MemberList from '../components/server/MemberList.vue'
 import ServerSidebar from '../components/server/ServerSidebar.vue'
+import { useCurrentUser } from '../composables/useCurrentUser'
 import AppLayout from '../layouts/AppLayout.vue'
-import { channels, currentUser, members, messages, server } from '../mocks/data'
+import { useChatStore } from '../stores/chat'
 
-const activeChannelId = ref(channels[0]!.id)
-const activeChannel = computed(() => channels.find((c) => c.id === activeChannelId.value)!)
-const channelMessages = computed(() =>
-  messages.filter((m) => m.channel_id === activeChannelId.value),
+const chat = useChatStore()
+const me = useCurrentUser()
+
+const serversError = ref<string | null>(null)
+/** Channels and members of the active server (they load together). */
+const serverError = ref<string | null>(null)
+/** Messages of the active channel. */
+const channelError = ref<string | null>(null)
+
+const serversLoading = computed(() => !chat.serversLoaded && !serversError.value)
+const serverLoading = computed(
+  () => chat.activeServerId !== null && !chat.activeServerLoaded && !serverError.value,
 )
+const messagesLoading = computed(
+  () => chat.activeHistory?.loading ?? (chat.activeChannelId !== null && !channelError.value),
+)
+
+async function loadServers(): Promise<void> {
+  serversError.value = null
+  try {
+    await chat.loadServers()
+  } catch (error) {
+    serversError.value = errorMessage(error)
+    return
+  }
+  const first = chat.servers[0]
+  if (first) await openServer(first.id)
+}
+
+async function openServer(serverId: string): Promise<void> {
+  serverError.value = null
+  channelError.value = null
+  try {
+    await chat.openServer(serverId)
+  } catch (error) {
+    // openServer also opens a channel: tell which of the two failed.
+    if (chat.activeServerLoaded) channelError.value = errorMessage(error)
+    else serverError.value = errorMessage(error)
+  }
+}
+
+async function openChannel(channelId: string): Promise<void> {
+  channelError.value = null
+  try {
+    await chat.openChannel(channelId)
+  } catch (error) {
+    if (chat.activeChannelId === channelId) channelError.value = errorMessage(error)
+  }
+}
+
+function retryServer(): void {
+  if (chat.activeServerId) void openServer(chat.activeServerId)
+}
+
+function retryChannel(): void {
+  if (chat.activeChannelId) void openChannel(chat.activeChannelId)
+}
+
+onMounted(loadServers)
 </script>
 
 <template>
   <AppLayout>
     <template #header>
-      <AppHeader :username="currentUser.username" />
+      <AppHeader :username="me?.username ?? ''" />
     </template>
     <template #sidebar>
       <ServerSidebar
-        :server="server"
-        :channels="channels"
-        :active-channel-id="activeChannelId"
-        @select-channel="activeChannelId = $event"
+        :server="chat.activeServer"
+        :channels="chat.activeChannels"
+        :active-channel-id="chat.activeChannelId"
+        :loading="serversLoading || serverLoading"
+        :error="serverError"
+        @select-channel="openChannel"
+        @retry="retryServer"
       />
     </template>
     <template #main>
       <ChannelPanel
-        :channel="activeChannel"
-        :messages="channelMessages"
-        :current-user-id="currentUser.id"
+        v-if="chat.activeChannel"
+        :channel="chat.activeChannel"
+        :messages="chat.activeHistory?.messages ?? []"
+        :loading="messagesLoading"
+        :error="channelError"
+        :current-user-id="me?.id ?? null"
+        @retry="retryChannel"
       />
+      <div v-else class="main-state">
+        <BaseState
+          :loading="serversLoading || serverLoading"
+          :error="serversError ?? serverError"
+          :empty="true"
+          :empty-text="
+            chat.servers.length === 0
+              ? 'Vous n\'avez encore aucun serveur : créez-en un ou rejoignez-en un avec un code.'
+              : 'Ce serveur n\'a aucun channel.'
+          "
+          :lines="6"
+          label="Chargement"
+          @retry="serversError ? loadServers() : retryServer()"
+        />
+      </div>
     </template>
     <template #aside>
-      <MemberList :members="members" />
+      <MemberList
+        v-if="chat.activeServerId"
+        :members="chat.activeMembers"
+        :loading="serverLoading"
+        :error="serverError"
+        @retry="retryServer"
+      />
     </template>
   </AppLayout>
 </template>
+
+<style scoped>
+.main-state {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+</style>

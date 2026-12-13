@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { Message } from '../../types'
 
-const props = defineProps<{ message: Message; currentUserId: string }>()
+const props = defineProps<{ message: Message; currentUserId: string | null }>()
 
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })
 
