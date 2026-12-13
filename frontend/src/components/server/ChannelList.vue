@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Channel } from '../types'
+import type { Channel } from '../../types'
 
 defineProps<{ channels: Channel[]; activeId: string }>()
 defineEmits<{ select: [id: string] }>()

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Channel, Message } from '../types'
+import type { Channel, Message } from '../../types'
 import MessageInput from './MessageInput.vue'
 import MessageList from './MessageList.vue'
 

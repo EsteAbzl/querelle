@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { Message } from '../types'
+import type { Message } from '../../types'
 
 const props = defineProps<{ message: Message; currentUserId: string }>()
 

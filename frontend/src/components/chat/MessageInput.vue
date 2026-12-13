@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import BaseButton from './base/BaseButton.vue'
+import BaseButton from '../base/BaseButton.vue'
 
 defineProps<{ channelName: string }>()
 
