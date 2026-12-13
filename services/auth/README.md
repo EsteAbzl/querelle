@@ -58,6 +58,8 @@ Sans client Google, auth démarre quand même : seules les routes Google répond
 
 Avec `AUTH_DEMO_LOGIN=true` dans `.env`, `POST /api/auth/demo/login` crée un compte à chaque appel. Jamais en production : n'importe qui peut créer des comptes.
 
+`docker compose exec auth python -m app.seed` crée les comptes de démo `alice` et `bob` (idempotent) ; `POST /api/auth/demo/login` avec `{"username": "alice"}` s'y connecte. Voir les données de démo dans le [README](../../README.md#données-de-démo).
+
 ### Access token pour tester un autre service
 
 Sans base ni connexion, pour appeler chat ou realtime à la main :

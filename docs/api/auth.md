@@ -10,7 +10,7 @@ Jetons : [ADR-0008](../adr/0008-authentification-jwt.md). Scénario de connexion
 | --- | --- | --- | --- |
 | GET | `/api/auth/google/login` | — | 302 vers Google |
 | GET | `/api/auth/google/callback` | — | 302 vers le front + cookie refresh |
-| POST | `/api/auth/demo/login` | — | 201 + cookie refresh |
+| POST | `/api/auth/demo/login` | — | 201 (ou 200 avec `{username}`) + cookie refresh |
 | POST | `/api/auth/refresh` | cookie refresh | 200 + access token |
 | POST | `/api/auth/logout` | cookie refresh (facultatif) | 204 |
 | GET | `/api/auth/me` | access token | 200 profil |
@@ -66,9 +66,14 @@ Les redirections sont relatives : le front et l'API doivent être servis par la 
 
 ### `POST /demo/login`
 
-Crée un **nouveau** compte sans pseudo à chaque appel, ouvre sa session et pose le cookie refresh.
+Sans corps : crée un **nouveau** compte sans pseudo à chaque appel, ouvre sa session et pose le cookie refresh.
 
 - 201 `{"needs_username": true}`
+
+Avec `{"username": "alice"}` : ouvre une session sur le compte de démo de ce nom, créé par `python -m app.seed` (alice, bob). Seuls les comptes de démo du seed sont accessibles, jamais un compte Google ni un compte jetable.
+
+- 200 `{"needs_username": false}`
+- 404 si ce compte de démo n'existe pas (seed pas lancé) ; 422 si le pseudo ne respecte pas les règles (3 à 32 caractères parmi `A-Z a-z 0-9 _ -`)
 - 404 si `AUTH_DEMO_LOGIN` n'est pas à `true` (désactivée par défaut, jamais en production).
 
 ### `POST /refresh`
