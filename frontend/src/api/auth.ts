@@ -6,9 +6,16 @@ import { refreshAccessToken, request, setAccessToken } from './client'
 /** Full-page navigation: Google redirects back to the app with the refresh cookie set. */
 export const GOOGLE_LOGIN_URL = '/api/auth/google/login'
 
-/** Creates a throwaway account (only when AUTH_DEMO_LOGIN=true), then opens a session. */
-export async function demoLogin(): Promise<DemoLoginResponse> {
-  const result = await request<DemoLoginResponse>('POST', '/api/auth/demo/login', { auth: false })
+/**
+ * Only when AUTH_DEMO_LOGIN=true. Without a username, creates a throwaway account;
+ * with one, logs into that demo account (alice, bob: created by the auth seed).
+ * Then opens a session.
+ */
+export async function demoLogin(username?: string): Promise<DemoLoginResponse> {
+  const result = await request<DemoLoginResponse>('POST', '/api/auth/demo/login', {
+    auth: false,
+    body: username === undefined ? undefined : { username },
+  })
   await refreshAccessToken()
   return result
 }
