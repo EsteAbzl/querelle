@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import AppHeader from '../components/AppHeader.vue'
-import ChannelPanel from '../components/ChannelPanel.vue'
-import MemberList from '../components/MemberList.vue'
-import ServerSidebar from '../components/ServerSidebar.vue'
+import ChannelPanel from '../components/chat/ChannelPanel.vue'
+import MemberList from '../components/server/MemberList.vue'
+import ServerSidebar from '../components/server/ServerSidebar.vue'
 import AppLayout from '../layouts/AppLayout.vue'
 import { channels, currentUser, members, messages, server } from '../mocks/data'
 

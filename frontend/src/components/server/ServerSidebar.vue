@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Channel, Server } from '../types'
+import type { Channel, Server } from '../../types'
 import ChannelList from './ChannelList.vue'
 import ServerSelector from './ServerSelector.vue'
 

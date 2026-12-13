@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, useTemplateRef, watch } from 'vue'
-import type { Message } from '../types'
+import type { Message } from '../../types'
 import MessageItem from './MessageItem.vue'
 
 const props = defineProps<{ messages: Message[]; currentUserId: string }>()
