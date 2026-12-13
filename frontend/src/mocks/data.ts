@@ -5,7 +5,12 @@ const LOREM =
 
 export const currentUser = { id: 'u3', username: 'Pseudo3' }
 
-export const server: Server = { id: 's1', name: 'MonServeur' }
+export const server: Server = {
+  id: 's1',
+  name: 'MonServeur',
+  role: 'user',
+  created_at: '2026-12-09T10:00:00Z',
+}
 
 export const channels: Channel[] = [
   { id: 'c1', server_id: 's1', name: 'general', created_at: '2026-12-09T10:00:00Z' },
@@ -13,9 +18,9 @@ export const channels: Channel[] = [
 ]
 
 export const members: Member[] = [
-  { user_id: 'u1', username: 'Pseudo1', role: 'admin' },
-  { user_id: 'u2', username: 'Pseudo2', role: 'user' },
-  { user_id: 'u3', username: 'Pseudo3', role: 'user' },
+  { user_id: 'u1', username: 'Pseudo1', role: 'admin', joined_at: '2026-12-09T10:00:00Z' },
+  { user_id: 'u2', username: 'Pseudo2', role: 'user', joined_at: '2026-12-09T10:00:00Z' },
+  { user_id: 'u3', username: 'Pseudo3', role: 'user', joined_at: '2026-12-09T10:00:00Z' },
 ]
 
 const authors = members.map((m) => ({ id: m.user_id, username: m.username }))

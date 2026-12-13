@@ -15,7 +15,7 @@ import type { Channel, ChatEvent, Invite, Member, Message, Role, Server } from '
 const api: ChatApi = httpChatApi
 
 export interface ChannelHistory {
-  /** Oldest first (see byCreation). */
+  /** Oldest first (see byId). */
   messages: Message[]
   /** False once the oldest message has been loaded. */
   hasOlder: boolean
@@ -23,12 +23,12 @@ export interface ChannelHistory {
 }
 
 /**
- * Arrival order is not guaranteed (docs/api/realtime.md): sort by creation date,
- * then by id. Sorting by id alone would only work with time-ordered ids (UUIDv7),
- * which the chat service does not promise yet.
+ * Arrival order is not guaranteed (docs/api/realtime.md): sort by id. Message ids
+ * are UUIDv7, so they follow the write order, as the chat service pages them
+ * (`before` / `after` compare ids). Comparing `created_at` strings would not work:
+ * the API omits the fraction of a second when it is zero.
  */
-function byCreation(a: Message, b: Message): number {
-  if (a.created_at !== b.created_at) return a.created_at < b.created_at ? -1 : 1
+function byId(a: Message, b: Message): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 }
 
@@ -48,6 +48,13 @@ export const useChatStore = defineStore('chat', () => {
   const activeServer = computed(
     () => servers.value.find((s) => s.id === activeServerId.value) ?? null,
   )
+  const activeServerLoaded = computed(
+    () =>
+      activeServerId.value !== null &&
+      channelsByServer.value[activeServerId.value] !== undefined &&
+      membersByServer.value[activeServerId.value] !== undefined,
+  )
+  const activeRole = computed<Role | null>(() => activeServer.value?.role ?? null)
   const activeChannels = computed(() =>
     activeServerId.value ? (channelsByServer.value[activeServerId.value] ?? []) : [],
   )
@@ -80,7 +87,7 @@ export const useChatStore = defineStore('chat', () => {
     if (!list) return // not loaded yet: the next load will include it
     const index = list.findIndex((m) => m.user_id === member.user_id)
     if (index === -1) list.push(member)
-    else list[index] = member
+    else list[index] = { ...member, joined_at: list[index]!.joined_at }
   }
 
   function removeMember(serverId: string, userId: string): void {
@@ -93,7 +100,7 @@ export const useChatStore = defineStore('chat', () => {
     if (!history) return // channel never opened: its history is loaded on open
     const known = new Set(history.messages.map((m) => m.id))
     const fresh = incoming.filter((m) => !known.has(m.id))
-    if (fresh.length) history.messages = [...history.messages, ...fresh].sort(byCreation)
+    if (fresh.length) history.messages = [...history.messages, ...fresh].sort(byId)
   }
 
   function removeMessage(channelId: string, messageId: string): void {
@@ -264,7 +271,7 @@ export const useChatStore = defineStore('chat', () => {
         break
       case 'member.added': {
         const { server_id, ...member } = event.data
-        upsertMember(server_id, member)
+        upsertMember(server_id, { ...member, joined_at: new Date().toISOString() })
         break
       }
       case 'member.removed':
@@ -296,6 +303,8 @@ export const useChatStore = defineStore('chat', () => {
     serversLoaded,
     // getters
     activeServer,
+    activeServerLoaded,
+    activeRole,
     activeChannels,
     activeChannel,
     activeMembers,
