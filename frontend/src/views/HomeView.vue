@@ -93,10 +93,11 @@ onMounted(loadServers)
       <ChannelPanel
         v-if="chat.activeChannel"
         :channel="chat.activeChannel"
-        :messages="chat.activeHistory?.messages ?? []"
+        :history="chat.activeHistory"
         :loading="messagesLoading"
         :error="channelError"
         :current-user-id="me?.id ?? null"
+        :can-moderate="chat.activeRole === 'admin'"
         @retry="retryChannel"
       />
       <div v-else class="main-state">
