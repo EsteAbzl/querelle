@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { errorMessage } from '../api/errors'
 import AppHeader from '../components/AppHeader.vue'
 import BaseState from '../components/base/BaseState.vue'
@@ -9,10 +9,12 @@ import ServerSidebar from '../components/server/ServerSidebar.vue'
 import AppLayout from '../layouts/AppLayout.vue'
 import { currentUser as mockCurrentUser } from '../mocks/data'
 import { useChatStore } from '../stores/chat'
+import { useRealtimeStore } from '../stores/realtime'
 import { useSessionStore } from '../stores/session'
 
 const chat = useChatStore()
 const session = useSessionStore()
+const realtime = useRealtimeStore()
 
 const serversError = ref<string | null>(null)
 /** Channels and members of the active server (they load together). */
@@ -41,9 +43,19 @@ async function loadServers(): Promise<void> {
   if (first) await openServer(first.id)
 }
 
+/** Server waiting for its subscription: a request for another one replaces it. */
+let pendingServerId: string | null = null
+
 async function openServer(serverId: string): Promise<void> {
+  if (pendingServerId === serverId) return // already on its way
+  pendingServerId = serverId
   serverError.value = null
   channelError.value = null
+  // Subscribe first, then load: nothing published in between is lost (arc42 §6.2).
+  await realtime.follow(serverId)
+  if (pendingServerId !== serverId) return // the user picked another server meanwhile
+  pendingServerId = null
+  if (!chat.servers.some((server) => server.id === serverId)) return // refused
   try {
     await chat.openServer(serverId)
   } catch (error) {
@@ -76,6 +88,17 @@ async function openFirstRemainingServer(): Promise<void> {
 }
 
 onMounted(loadServers)
+
+// Kicked or server deleted (realtime): show another server.
+watch(
+  () => chat.activeServerId,
+  (serverId) => {
+    // Unless another server is already being opened.
+    if (serverId === null && chat.serversLoaded && pendingServerId === null) {
+      void openFirstRemainingServer()
+    }
+  },
+)
 </script>
 
 <template>
