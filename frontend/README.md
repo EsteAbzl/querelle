@@ -27,6 +27,15 @@ ou de quitter le serveur actif. Quitter en tant qu’admin supprime le serveur e
 ses données ; une confirmation l’indique avant l’action. Ces opérations utilisent
 les API réelles du service chat.
 
+Les admins peuvent aussi ajouter ou renommer les channels et exclure un membre
+depuis la liste des membres. Les contrôles d’administration ne sont pas affichés
+aux membres ordinaires.
+
+Dans un channel, les membres peuvent envoyer des messages ; Entrée envoie et
+Maj+Entrée insère un saut de ligne. En remontant l’historique, les messages
+précédents sont chargés. L’auteur d’un message ou un admin peut le supprimer.
+Ces actions utilisent les API du service chat.
+
 Pour prévisualiser le chat avec les fixtures de `src/mocks/data.ts`, ajouter
 `VITE_USE_MOCKS=true` dans `frontend/.env`, puis redémarrer Vite. La connexion
 reste réelle ; seuls les serveurs, channels, membres et messages sont simulés.
