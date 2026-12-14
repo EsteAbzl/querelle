@@ -74,3 +74,17 @@ Si le seed d'auth répond que `alice` est déjà pris, un compte ordinaire a cho
 Santé des services : `docker compose ps`, ou http://localhost:8001/api/auth/health, http://localhost:8002/api/chat/health et http://localhost:8004/api/realtime/health.
 
 Lancer un service hors de Docker et ses tests : voir [services/auth](services/auth/README.md).
+
+## Observer
+
+### Logs
+
+Une ligne JSON par message de log (`service`, `request_id`, `message`…) ; chaque requête HTTP donne une ligne `"message": "request"` avec `route`, `status` et `duration_ms`.
+
+Chaque réponse renvoie son `request_id` dans l'en-tête `X-Request-ID` (onglet Réseau du navigateur). Pour un message envoyé, le même `request_id` apparaît dans la requête de chat, puis dans la ligne `event_relayed` de realtime ([arc42 §8.2](docs/arc42/arc42-draft.md#82-observabilité)).
+
+```bash
+docker compose logs -f chat realtime
+docker compose logs chat | grep '"status": 5'   # erreurs serveur
+docker compose logs | grep <request_id>         # suivre une action
+```
