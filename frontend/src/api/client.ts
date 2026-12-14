@@ -35,6 +35,7 @@ function describe(status: number, detail: unknown): string {
 let accessToken: string | null = null
 let refreshing: Promise<string | null> | null = null
 let sessionExpiredHandler: (() => void) | null = null
+const tokenListeners = new Set<(token: string | null) => void>()
 
 export function getAccessToken(): string | null {
   return accessToken
@@ -42,11 +43,26 @@ export function getAccessToken(): string | null {
 
 export function setAccessToken(token: string | null): void {
   accessToken = token
+  for (const listener of tokenListeners) listener(token)
+}
+
+/**
+ * Called each time the access token changes (refresh, logout). The WebSocket
+ * uses it to send the fresh token. Returns a function that removes the listener.
+ */
+export function onAccessTokenChange(listener: (token: string | null) => void): () => void {
+  tokenListeners.add(listener)
+  return () => tokenListeners.delete(listener)
 }
 
 /** Called once the session is gone (refresh rejected): the app should send the user to login. */
 export function onSessionExpired(handler: () => void): void {
   sessionExpiredHandler = handler
+}
+
+/** The session is gone: lets the app send the user to login. */
+export function expireSession(): void {
+  sessionExpiredHandler?.()
 }
 
 /**
@@ -61,12 +77,12 @@ export function refreshAccessToken(): Promise<string | null> {
     try {
       const response = await fetch(REFRESH_PATH, { method: 'POST' })
       if (response.status === 401) {
-        accessToken = null
+        setAccessToken(null)
         return null
       }
       if (!response.ok) return parse<never>(response)
       const data = (await response.json()) as TokenResponse
-      accessToken = data.access_token
+      setAccessToken(data.access_token)
       return accessToken
     } finally {
       refreshing = null
@@ -97,7 +113,7 @@ export async function request<T>(
   if (response.status === 401 && auth) {
     const token = await refreshAccessToken()
     if (token === null) {
-      sessionExpiredHandler?.()
+      expireSession()
     } else {
       response = await send(method, path, options, auth)
     }
