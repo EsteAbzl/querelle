@@ -1,82 +1,35 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { useMediaQuery } from '../composables/useMediaQuery'
+import { useTemplateRef } from 'vue'
 
 // Wide screens: three columns. Below 1280 px the member list becomes a drawer,
 // below 768 px the sidebar too, so that only the messages stay on screen.
-// Keep in sync with the media queries of the <style> block.
-const tablet = useMediaQuery('(max-width: 1279.98px)')
-const mobile = useMediaQuery('(max-width: 767.98px)')
-
-type Drawer = 'sidebar' | 'aside'
-
-const openDrawer = ref<Drawer | null>(null)
-const drawerOpen = computed(() => openDrawer.value !== null)
+//
+// The drawers are popovers: the browser opens them from their button, closes
+// them on Escape or on a click outside, and gives the focus back to the button.
+// Above their breakpoint, the CSS shows them as plain grid columns.
 
 const sidebar = useTemplateRef<HTMLElement>('sidebar')
 const aside = useTemplateRef<HTMLElement>('aside')
-const sidebarToggle = useTemplateRef<HTMLButtonElement>('sidebarToggle')
-const asideToggle = useTemplateRef<HTMLButtonElement>('asideToggle')
 
-const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-
-async function toggle(drawer: Drawer): Promise<void> {
-  if (openDrawer.value === drawer) {
-    void closeDrawers()
-    return
+/** Closes the open drawer, if any (a channel was chosen: show the messages). */
+function closeDrawers(): void {
+  for (const panel of [sidebar.value, aside.value]) {
+    if (panel?.matches(':popover-open')) panel.hidePopover()
   }
-  openDrawer.value = drawer
-  await nextTick()
-  const panel = drawer === 'sidebar' ? sidebar.value : aside.value
-  panel?.querySelector<HTMLElement>(FOCUSABLE)?.focus()
 }
-
-async function closeDrawers(): Promise<void> {
-  const drawer = openDrawer.value
-  if (!drawer) return
-  const panel = drawer === 'sidebar' ? sidebar.value : aside.value
-  const active = document.activeElement
-  const focusInDrawer = !active || active === document.body || !!panel?.contains(active)
-  openDrawer.value = null
-  if (!focusInDrawer) return
-  // The drawer is being hidden: give the focus back to its button, once the
-  // header is no longer inert.
-  await nextTick()
-  ;(drawer === 'sidebar' ? sidebarToggle.value : asideToggle.value)?.focus()
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  // Escape in a modal closes the modal only.
-  if (event.key !== 'Escape' || !drawerOpen.value) return
-  if (event.target instanceof Element && event.target.closest('dialog')) return
-  void closeDrawers()
-}
-
-// On the document: after a modal closes, the focus may be back on <body>.
-onMounted(() => document.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
-
-// A drawer left open would stay over the page once its panel is a column again.
-watch([tablet, mobile], () => void closeDrawers())
 
 defineExpose({ closeDrawers })
 </script>
 
 <template>
-  <div
-    class="layout"
-    :class="{ 'sidebar-open': openDrawer === 'sidebar', 'aside-open': openDrawer === 'aside' }"
-  >
-    <header class="header" :inert="drawerOpen">
+  <div class="layout">
+    <header class="header">
       <button
-        ref="sidebarToggle"
         class="toggle sidebar-toggle"
         type="button"
-        aria-controls="layout-sidebar"
-        :aria-expanded="openDrawer === 'sidebar'"
+        popovertarget="layout-sidebar"
         aria-label="Serveurs et channels"
         title="Serveurs et channels"
-        @click="toggle('sidebar')"
       >
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
           <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" />
@@ -84,14 +37,11 @@ defineExpose({ closeDrawers })
       </button>
       <div class="header-content"><slot name="header" /></div>
       <button
-        ref="asideToggle"
         class="toggle aside-toggle"
         type="button"
-        aria-controls="layout-aside"
-        :aria-expanded="openDrawer === 'aside'"
+        popovertarget="layout-aside"
         aria-label="Membres"
         title="Membres"
-        @click="toggle('aside')"
       >
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
           <g fill="none" stroke="currentColor" stroke-width="1.8">
@@ -102,28 +52,15 @@ defineExpose({ closeDrawers })
         </svg>
       </button>
     </header>
-    <nav
-      id="layout-sidebar"
-      ref="sidebar"
-      class="sidebar"
-      aria-label="Serveurs et channels"
-      :inert="openDrawer === 'aside'"
-    >
+    <nav id="layout-sidebar" ref="sidebar" class="sidebar" popover aria-label="Serveurs et channels">
       <slot name="sidebar" />
     </nav>
-    <main class="main" :inert="drawerOpen">
+    <main class="main">
       <slot name="main" />
     </main>
-    <aside
-      id="layout-aside"
-      ref="aside"
-      class="aside"
-      aria-label="Membres"
-      :inert="openDrawer === 'sidebar'"
-    >
+    <aside id="layout-aside" ref="aside" class="aside" popover aria-label="Membres">
       <slot name="aside" />
     </aside>
-    <div v-if="drawerOpen" class="backdrop" aria-hidden="true" @click="closeDrawers" />
   </div>
 </template>
 
@@ -156,31 +93,38 @@ defineExpose({ closeDrawers })
   flex: 1;
 }
 
-.sidebar {
-  grid-area: sidebar;
-  border-right: var(--border);
-  background: var(--bg-muted);
-  min-height: 0;
-  overflow-y: auto;
-}
-
 .main {
   grid-area: main;
   min-width: 0;
   min-height: 0;
 }
 
+/* Grid columns: undo the browser's popover style (hidden, fixed, centred). */
+.sidebar,
+.aside {
+  display: block;
+  position: static;
+  inset: auto;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-y: auto;
+  color: inherit;
+  background: var(--bg-muted);
+}
+
+.sidebar {
+  grid-area: sidebar;
+  border-right: var(--border);
+}
+
 .aside {
   grid-area: aside;
   border-left: var(--border);
-  background: var(--bg-muted);
-  min-height: 0;
-  overflow-y: auto;
 }
-
-/* Below the breakpoints, the panels slide in as drawers. A closed one is also
-   hidden, so that Tab and screen readers skip it: visibility switches after the
-   slide when closing, at once when opening. */
 
 /* Shown only below the breakpoint where its panel becomes a drawer. */
 .toggle {
@@ -196,18 +140,32 @@ defineExpose({ closeDrawers })
 }
 
 .toggle:hover,
-.toggle[aria-expanded='true'] {
+.layout:has(.sidebar:popover-open) .sidebar-toggle,
+.layout:has(.aside:popover-open) .aside-toggle {
   background: var(--bg-hover);
   color: var(--fg);
 }
 
-.backdrop {
-  position: fixed;
-  z-index: 10;
-  inset: 0;
-  background: rgb(0 0 0 / 0.4);
+/* An open popover lives in the top layer. Opened as a drawer, then the screen
+   widened: lay it over its column until it closes. */
+@media (min-width: 768px) {
+  .sidebar:popover-open {
+    position: fixed;
+    inset: var(--header-h) auto 0 0;
+    width: var(--sidebar-w);
+  }
 }
 
+@media (min-width: 1280px) {
+  .aside:popover-open {
+    position: fixed;
+    inset: var(--header-h) 0 0 auto;
+    width: var(--aside-w);
+  }
+}
+
+/* Drawers. Closed, they are display: none, so Tab and screen readers skip them;
+   allow-discrete delays that until the slide is over. */
 @media (max-width: 1279.98px) {
   .layout {
     grid-template-columns: var(--sidebar-w) 1fr;
@@ -221,22 +179,27 @@ defineExpose({ closeDrawers })
   }
 
   .aside {
+    display: none;
     position: fixed;
-    z-index: 11;
     inset: 0 0 0 auto;
     width: var(--drawer-w);
     box-shadow: -8px 0 24px rgb(0 0 0 / 0.15);
     transform: translateX(100%);
-    visibility: hidden;
     transition:
       transform var(--drawer-speed) ease,
-      visibility 0s linear var(--drawer-speed);
+      display var(--drawer-speed) allow-discrete,
+      overlay var(--drawer-speed) allow-discrete;
   }
 
-  .aside-open .aside {
+  .aside:popover-open {
+    display: block;
     transform: none;
-    visibility: visible;
-    transition: transform var(--drawer-speed) ease;
+  }
+
+  @starting-style {
+    .aside:popover-open {
+      transform: translateX(100%);
+    }
   }
 }
 
@@ -253,22 +216,34 @@ defineExpose({ closeDrawers })
   }
 
   .sidebar {
+    display: none;
     position: fixed;
-    z-index: 11;
     inset: 0 auto 0 0;
     width: var(--drawer-w);
     box-shadow: 8px 0 24px rgb(0 0 0 / 0.15);
     transform: translateX(-100%);
-    visibility: hidden;
     transition:
       transform var(--drawer-speed) ease,
-      visibility 0s linear var(--drawer-speed);
+      display var(--drawer-speed) allow-discrete,
+      overlay var(--drawer-speed) allow-discrete;
   }
 
-  .sidebar-open .sidebar {
+  .sidebar:popover-open {
+    display: block;
     transform: none;
-    visibility: visible;
-    transition: transform var(--drawer-speed) ease;
+  }
+
+  @starting-style {
+    .sidebar:popover-open {
+      transform: translateX(-100%);
+    }
+  }
+}
+
+@media (max-width: 1279.98px) {
+  .aside::backdrop,
+  .sidebar::backdrop {
+    background: rgb(0 0 0 / 0.4);
   }
 }
 

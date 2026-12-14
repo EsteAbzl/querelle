@@ -68,7 +68,7 @@ async function openServer(serverId: string): Promise<void> {
 
 async function openChannel(channelId: string): Promise<void> {
   // On small screens the channel list is a drawer: show the messages.
-  void layout.value?.closeDrawers()
+  layout.value?.closeDrawers()
   channelError.value = null
   try {
     await chat.openChannel(channelId)
