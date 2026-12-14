@@ -4,6 +4,7 @@ from uuid import uuid4
 import pytest
 
 from querelle_common.events.envelope import Event, InvalidEvent
+from querelle_common.logs import request_id_var
 
 
 def test_aller_retour_json():
@@ -47,3 +48,22 @@ def test_type_manquant():
 def test_date_sans_fuseau_refusee():
     with pytest.raises(InvalidEvent):
         Event.from_json('{"type": "a", "occurred_at": "2026-12-15T19:00:00"}')
+
+
+def test_request_id_repris_de_la_requete_en_cours():
+    token = request_id_var.set("req-1")
+    try:
+        event = Event(type="a")
+    finally:
+        request_id_var.reset(token)
+    assert event.request_id == "req-1"
+    assert Event.from_json(event.to_json()).request_id == "req-1"
+
+
+def test_request_id_absent_hors_requete():
+    assert Event(type="a").request_id is None
+
+
+def test_evenement_sans_request_id_reste_valide():
+    raw = '{"type": "a", "occurred_at": "2026-12-15T19:00:00Z"}'
+    assert Event.from_json(raw).request_id is None

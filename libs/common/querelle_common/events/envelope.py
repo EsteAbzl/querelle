@@ -1,6 +1,6 @@
 """Enveloppe commune à tous les événements publiés sur Redis (ADR-0006).
 
-Format sur le fil : {"type", "version", "id", "occurred_at", "data"}.
+Format sur le fil : {"type", "version", "id", "occurred_at", "data", "request_id"}.
 Ce module ne connaît aucun type d'événement métier : "message.created",
 "member.removed"... sont définis par le service chat, qui les publie
 (docs/api/chat.md, section « Événements publiés »).
@@ -13,6 +13,8 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
+
+from ..logs import request_id_var
 
 
 class InvalidEvent(ValueError):
@@ -29,6 +31,8 @@ class Event(BaseModel):
     id: UUID = Field(default_factory=uuid4)  # identifiant unique de l'événement
     occurred_at: datetime = Field(default_factory=_now_utc)  # toujours en UTC
     data: dict[str, Any] = Field(default_factory=dict)  # contenu métier
+    # Requête qui a produit l'événement : suivie dans les logs de realtime.
+    request_id: str | None = Field(default_factory=request_id_var.get)
 
     @field_validator("occurred_at")
     @classmethod

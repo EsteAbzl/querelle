@@ -83,7 +83,7 @@ Avant un `auth` valide, tout autre message ferme la connexion (4001). Un `auth` 
 
 La connexion est maintenue par les frames ping / pong du protocole WebSocket, envoyées par le serveur : rien à faire côté front.
 
-Les événements publiés sur Redis ont la forme `{ "type", "version", "id", "occurred_at", "data" }` ; la gateway transmet `type` et `data` au client. L'ordre d'arrivée n'est pas garanti : le front trie les messages par `id` et dédoublonne par `id`.
+Les événements publiés sur Redis ont la forme `{ "type", "version", "id", "occurred_at", "data", "request_id" }` ; la gateway transmet `type` et `data` au client (`request_id` ne sert qu'aux logs). L'ordre d'arrivée n'est pas garanti : le front trie les messages par `id` et dédoublonne par `id`.
 
 Côté front (`frontend/src/api/realtime.ts`) : token renouvelé une minute avant son expiration (au plus un quart de sa durée de vie), et renvoyé sur la WebSocket à chaque renouvellement ; après 4001 / 4002, refresh puis reconnexion immédiate (avec backoff si cela se répète) ; sinon backoff exponentiel de 1 s à 30 s (±20 %), raccourci au retour du réseau ou quand l'onglet redevient visible. Chaque `subscribed` déclenche le rattrapage des données déjà chargées (channels, membres, messages `?after=`).
 

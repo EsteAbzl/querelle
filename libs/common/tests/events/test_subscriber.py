@@ -11,7 +11,7 @@ from querelle_common.events import (
     create_subscriber_redis,
     server_topic,
 )
-from querelle_common.logs import JsonFormatter
+from querelle_common.logs import JsonFormatter, request_id_var
 
 TOPIC = server_topic("abc")
 
@@ -80,6 +80,29 @@ async def test_l_evenement_publie_arrive_au_handler(subscriber, redis, recorder)
 
     await eventually(lambda: recorder.events)
     assert recorder.events == [(TOPIC, event)]
+
+
+async def test_le_handler_voit_le_request_id_de_l_evenement(redis):
+    seen = []
+
+    async def handler(topic, event):
+        seen.append(request_id_var.get())
+
+    async def on_lost():
+        pass
+
+    sub = EventSubscriber(redis, confirm_timeout=0.5)
+    task = asyncio.create_task(sub.run(handler, on_lost))
+    await sub.subscribe(TOPIC)
+
+    await redis.publish(TOPIC, Event(type="a", request_id="req-1").to_json())
+    await redis.publish(TOPIC, Event(type="b").to_json())
+    await eventually(lambda: len(seen) == 2)
+
+    assert seen == ["req-1", None]
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    await sub.aclose()
 
 
 async def test_sans_boucle_run_le_subscribe_echoue(redis):

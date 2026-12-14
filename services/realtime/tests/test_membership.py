@@ -5,6 +5,7 @@ from uuid import uuid4
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from querelle_common.logs import request_id_var
 
 from app.main import create_app
 from app.membership import Membership, MembershipClient
@@ -31,6 +32,25 @@ async def test_asks_chat_internal_route():
     await membership.aclose()
 
     assert str(seen[0]) == f"http://chat/internal/servers/{SERVER}/members/{USER}"
+
+
+async def test_forwards_the_request_id_to_chat():
+    seen = []
+
+    def handler(request):
+        seen.append(request.headers.get("X-Request-ID"))
+        return httpx2.Response(200)
+
+    membership = client_answering(handler)
+    await membership.check(SERVER, USER)
+    token = request_id_var.set("conn-1")
+    try:
+        await membership.check(SERVER, USER)
+    finally:
+        request_id_var.reset(token)
+    await membership.aclose()
+
+    assert seen == [None, "conn-1"]
 
 
 @pytest.mark.parametrize("status", [403, 404])
