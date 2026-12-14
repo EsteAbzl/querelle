@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { errorMessage } from '../api/errors'
 import AppHeader from '../components/AppHeader.vue'
 import BaseState from '../components/base/BaseState.vue'
@@ -13,6 +13,7 @@ import { useRealtimeStore } from '../stores/realtime'
 import { useSessionStore } from '../stores/session'
 
 const chat = useChatStore()
+const layout = useTemplateRef<InstanceType<typeof AppLayout>>('layout')
 const session = useSessionStore()
 const realtime = useRealtimeStore()
 
@@ -66,6 +67,8 @@ async function openServer(serverId: string): Promise<void> {
 }
 
 async function openChannel(channelId: string): Promise<void> {
+  // On small screens the channel list is a drawer: show the messages.
+  void layout.value?.closeDrawers()
   channelError.value = null
   try {
     await chat.openChannel(channelId)
@@ -102,7 +105,7 @@ watch(
 </script>
 
 <template>
-  <AppLayout>
+  <AppLayout ref="layout">
     <template #header>
       <AppHeader :username="session.me?.username ?? ''" :mock-data="chat.isMockMode" />
     </template>
