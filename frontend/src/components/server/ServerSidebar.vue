@@ -5,18 +5,29 @@ import ChannelList from './ChannelList.vue'
 import ServerSelector from './ServerSelector.vue'
 
 defineProps<{
+  servers: Server[]
   server: Server | null
   channels: Channel[]
   activeChannelId: string | null
   loading: boolean
   error: string | null
 }>()
-defineEmits<{ selectChannel: [id: string]; retry: [] }>()
+defineEmits<{
+  selectChannel: [id: string]
+  selectServer: [id: string]
+  serverLeft: []
+  retry: []
+}>()
 </script>
 
 <template>
   <div class="server-sidebar">
-    <ServerSelector :name="server?.name ?? 'Aucun serveur'" />
+    <ServerSelector
+      :servers
+      :server
+      @select-server="$emit('selectServer', $event)"
+      @server-left="$emit('serverLeft')"
+    />
     <BaseState
       v-if="server || loading"
       :loading
