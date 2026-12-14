@@ -44,6 +44,21 @@ def test_a_member_is_subscribed_and_receives_events(client, app, publish):
         }
 
 
+def test_relayed_events_are_logged(client, publish, caplog):
+    with client.websocket_connect("/ws") as websocket:
+        websocket.send_json(auth("alice"))
+        websocket.send_json(subscribe(SERVER))
+        assert websocket.receive_json() == subscribed(SERVER)
+
+        with caplog.at_level("INFO"):
+            publish(SERVER, content="salut")
+            websocket.receive_json()
+
+    record = next(r for r in caplog.records if r.message == "event_relayed")
+    assert record.fields["event_type"] == "message.created"
+    assert record.fields["recipients"] == 1
+
+
 def test_a_non_member_is_refused_and_the_topic_released(client, app):
     with client.websocket_connect("/ws") as websocket:
         websocket.send_json(auth("alice"))

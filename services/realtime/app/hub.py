@@ -143,7 +143,18 @@ class Hub:
         if event.type == "member.removed":
             # D'abord désabonner le membre retiré, puis prévenir les autres.
             await self._member_removed(server_id, event.data.get("user_id"))
-        listeners = self._listeners.get(server_id)
+        listeners = self._listeners.get(server_id, set())
+        logger.info(
+            "event_relayed",
+            extra={
+                "fields": {
+                    "topic": topic,
+                    "event_type": event.type,
+                    "event_id": str(event.id),
+                    "recipients": len(listeners),
+                }
+            },
+        )
         if not listeners:
             return
         raw = json.dumps(event_message(event))  # sérialisé une seule fois

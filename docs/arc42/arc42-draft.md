@@ -456,7 +456,7 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 
 * Santé : chaque service expose /health.
 
-* Logs : JSON sur la sortie standard, avec request_id, service, route, status, duration_ms. Le request_id est propagé entre services pour suivre une requête de bout en bout.
+* Logs : JSON sur la sortie standard, avec request_id, service, route, status, duration_ms. Le request_id est repris de `X-Request-ID` (ou créé) et renvoyé dans la réponse ; realtime le transmet à chat, et les événements Redis le portent : un message se suit de chat jusqu'à son relais par realtime (`event_relayed`).
 
 * Conçu ⟷ livré dans le MVP : métriques Prometheus et dashboards Grafana ([§7.2](#72-cible-conçue-non-réalisée)).
 

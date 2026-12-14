@@ -4,6 +4,7 @@ from enum import Enum
 from uuid import UUID
 
 import httpx2
+from querelle_common.logs import REQUEST_ID_HEADER, request_id_var
 
 logger = logging.getLogger(__name__)
 
@@ -34,10 +35,12 @@ class MembershipClient:
 
     async def check(self, server_id: UUID, user_id: UUID) -> Membership:
         path = f"/internal/servers/{server_id}/members/{user_id}"
+        request_id = request_id_var.get()
+        headers = {REQUEST_ID_HEADER: request_id} if request_id else None
         try:
             # Délai total de la requête, pas seulement de chaque étape.
             async with asyncio.timeout(self._timeout):
-                response = await self._client.get(path)
+                response = await self._client.get(path, headers=headers)
         except (httpx2.HTTPError, TimeoutError) as error:
             return self._unavailable(server_id, user_id, repr(error))
         if response.status_code == 200:

@@ -24,6 +24,7 @@ from redis.asyncio import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import RedisError
 
+from ..logs import request_id_var
 from .envelope import Event, InvalidEvent
 
 logger = logging.getLogger(__name__)
@@ -175,6 +176,7 @@ class EventSubscriber:
                 "event_invalid", extra={"fields": {"topic": topic, "error": str(exc)}}
             )
             return
+        token = request_id_var.set(event.request_id)
         try:
             await handler(topic, event)
         except Exception:
@@ -189,6 +191,8 @@ class EventSubscriber:
                     }
                 },
             )
+        finally:
+            request_id_var.reset(token)
 
     async def _unsubscribe_quietly(self, topic: str) -> None:
         try:
