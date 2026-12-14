@@ -31,12 +31,12 @@ defineEmits<{ select: [id: string] }>()
 }
 
 .channel:hover {
-  background: #e8e8ea;
+  background: var(--bg-hover);
 }
 
 .channel.active {
   color: var(--fg);
-  background: #e0e0e3;
+  background: var(--bg-selected);
   font-weight: 600;
 }
 </style>

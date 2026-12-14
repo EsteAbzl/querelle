@@ -7,6 +7,8 @@
   --border-color: #c8c8c8;
   --bg: #ffffff;
   --bg-muted: #f4f4f5;
+  --bg-hover: #e8e8ea;
+  --bg-selected: #e0e0e3;
   --fg: #1f1f1f;
   --fg-muted: #6b6b6b;
   --accent: #1a73e8;
@@ -25,6 +27,8 @@
   --border-color: #414348;
   --bg: #1b1c1f;
   --bg-muted: #24262a;
+  --bg-hover: #32343a;
+  --bg-selected: #3c3f46;
   --fg: #f1f3f4;
   --fg-muted: #b0b3b8;
   --accent: #8ab4f8;
@@ -39,6 +43,8 @@
     --border-color: #414348;
     --bg: #1b1c1f;
     --bg-muted: #24262a;
+    --bg-hover: #32343a;
+    --bg-selected: #3c3f46;
     --fg: #f1f3f4;
     --fg-muted: #b0b3b8;
     --accent: #8ab4f8;
