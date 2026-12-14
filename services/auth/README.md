@@ -49,8 +49,8 @@ Le cookie refresh est `Secure` : utiliser `http://localhost`, pas `http://127.0.
 ### Avec Google
 
 1. Sur https://console.cloud.google.com : créer un projet, puis **API et services > Écran de consentement OAuth** (type « Externe », s'ajouter comme utilisateur test).
-2. **Identifiants > Créer des identifiants > ID client OAuth**, type « Application Web », URI de redirection autorisée : `https://localhost/api/auth/google/callback` (`PUBLIC_BASE_URL` + `/api/auth/google/callback`). Hors de Docker, sans Traefik : `http://localhost:8001/api/auth/google/callback`, avec `PUBLIC_BASE_URL=http://localhost:8001` dans `.env`.
-3. Mettre l'ID et le code secret dans `.env` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`), relancer auth, ouvrir https://localhost/api/auth/google/login.
+2. **Identifiants > Créer des identifiants > ID client OAuth**, type « Application Web », URI de redirection autorisée : `https://localhost/api/auth/google/callback` (`PUBLIC_BASE_URL` + `/api/auth/google/callback`). Avec le frontend Vite (`npm run dev`), utiliser `http://localhost:5173/api/auth/google/callback` et définir `PUBLIC_BASE_URL=http://localhost:5173` dans `.env` ; Google autorise HTTP pour `localhost`.
+3. Mettre l'ID et le code secret dans `.env` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`), puis redémarrer auth. Pour Vite avec Docker Compose, définir dans `frontend/.env` les proxys vers Traefik (`DEV_AUTH_URL=https://localhost`, `DEV_CHAT_URL=https://localhost`, `DEV_REALTIME_URL=wss://localhost`). Pour utiliser le front servi par Compose, ouvrir https://localhost et garder `PUBLIC_BASE_URL=https://localhost`.
 
 Sans client Google, auth démarre quand même : seules les routes Google répondent 503.
 

@@ -29,7 +29,7 @@ const start = Date.parse('2026-12-09T11:00:00Z')
 export const messages: Message[] = Array.from({ length: 20 }, (_, i) => {
   const author = authors[i % authors.length]!
   return {
-    id: `m${i + 1}`,
+    id: `m${String(i + 1).padStart(2, '0')}`,
     server_id: 's1',
     channel_id: 'c1',
     author_id: author.id,

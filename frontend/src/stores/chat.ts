@@ -10,9 +10,11 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { httpChatApi, MESSAGE_PAGE_SIZE, type ChatApi } from '../api/chat'
+import { mockChatApi } from '../mocks/chatApi'
 import type { Channel, ChatEvent, Invite, Member, Message, Role, Server } from '../types'
 
-const api: ChatApi = httpChatApi
+const isMockMode = import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true'
+const api: ChatApi = isMockMode ? mockChatApi : httpChatApi
 
 export interface ChannelHistory {
   /** Oldest first (see byId). */
@@ -305,6 +307,7 @@ export const useChatStore = defineStore('chat', () => {
     activeServer,
     activeServerLoaded,
     activeRole,
+    isMockMode,
     activeChannels,
     activeChannel,
     activeMembers,

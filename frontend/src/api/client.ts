@@ -60,10 +60,11 @@ export function refreshAccessToken(): Promise<string | null> {
   refreshing ??= (async () => {
     try {
       const response = await fetch(REFRESH_PATH, { method: 'POST' })
-      if (!response.ok) {
+      if (response.status === 401) {
         accessToken = null
         return null
       }
+      if (!response.ok) return parse<never>(response)
       const data = (await response.json()) as TokenResponse
       accessToken = data.access_token
       return accessToken
