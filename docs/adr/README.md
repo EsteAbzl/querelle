@@ -19,5 +19,3 @@ Format MADR simplifié, une page maximum par ADR (voir [ADR-0001](0001-utiliser-
 | [0011](0011-front-vue-typescript.md) | Vue pour le front | Acceptée |
 | [0012](0012-fusion-chat.md) | Fusion de community et message en un service chat | Acceptée |
 | [0013](0013-tls-traefik.md) | HTTPS / WSS terminés par Traefik : auto-signé en local, Let's Encrypt une fois hébergé | Acceptée |
-
-Les choix encore non tranchés sont listés dans l'[arc42 §11.2](../arc42/arc42-draft.md#112-points-ouverts) ; ils feront l'objet d'une ADR une fois décidés.
