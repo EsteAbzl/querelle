@@ -38,7 +38,7 @@ Messages JSON avec un champ `op`. Le client n'envoie que des messages de contrô
 { "op": "unsubscribe", "server_id": "..." }
 ```
 
-Avant un `auth` valide, tout autre message ferme la connexion (4001).
+Avant un `auth` valide, tout autre message ferme la connexion (4001). Un `auth` accepté ne reçoit **pas de réponse** : un token refusé ferme la connexion, sinon le client peut envoyer ses `subscribe` aussitôt (ils sont traités dans l'ordre, après la vérification du token).
 
 ### Serveur → client
 
@@ -84,5 +84,7 @@ Avant un `auth` valide, tout autre message ferme la connexion (4001).
 La connexion est maintenue par les frames ping / pong du protocole WebSocket, envoyées par le serveur : rien à faire côté front.
 
 Les événements publiés sur Redis ont la forme `{ "type", "version", "id", "occurred_at", "data" }` ; la gateway transmet `type` et `data` au client. L'ordre d'arrivée n'est pas garanti : le front trie les messages par `id` et dédoublonne par `id`.
+
+Côté front (`frontend/src/api/realtime.ts`) : token renouvelé une minute avant son expiration (au plus un quart de sa durée de vie), et renvoyé sur la WebSocket à chaque renouvellement ; après 4001 / 4002, refresh puis reconnexion immédiate (avec backoff si cela se répète) ; sinon backoff exponentiel de 1 s à 30 s (±20 %), raccourci au retour du réseau ou quand l'onglet redevient visible. Chaque `subscribed` déclenche le rattrapage des données déjà chargées (channels, membres, messages `?after=`).
 
 Scénario de connexion / reconnexion : [arc42 §6.2](../arc42/arc42-draft.md#62-connexion--reconnexion-websocket-et-rattrapage).

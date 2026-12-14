@@ -36,8 +36,16 @@ Maj+Entrée insère un saut de ligne. En remontant l’historique, les messages
 précédents sont chargés. L’auteur d’un message ou un admin peut le supprimer.
 Ces actions utilisent les API du service chat.
 
+L’interface se met à jour seule : une WebSocket (`/ws`, relayée en développement
+vers `DEV_REALTIME_URL`, par défaut `http://localhost:8004`) reçoit les messages,
+channels et membres du serveur affiché. L’en-tête du channel indique l’état de la connexion
+(« Connecté » ou « Reconnexion… »). Après une coupure, le front se reconnecte
+avec un délai croissant (1 s à 30 s), puis récupère les messages manqués par
+l’historique. Un membre exclu, ou dont le serveur est supprimé, en est prévenu et
+le serveur disparaît de sa liste. Protocole : [`../docs/api/realtime.md`](../docs/api/realtime.md).
+
 Pour prévisualiser le chat avec les fixtures de `src/mocks/data.ts`, ajouter
 `VITE_USE_MOCKS=true` dans `frontend/.env`, puis redémarrer Vite. La connexion
 reste réelle ; seuls les serveurs, channels, membres et messages sont simulés.
-Le mode est en lecture seule, ignoré lors d'un build de production, et indiqué
-explicitement dans le header.
+Le mode est en lecture seule, sans WebSocket, ignoré lors d'un build de
+production, et indiqué explicitement dans le header.
