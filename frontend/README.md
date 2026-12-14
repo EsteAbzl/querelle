@@ -17,6 +17,10 @@ routes vers `DEV_AUTH_URL` (par défaut `http://localhost:8001`).
 Le bouton de connexion démo nécessite `AUTH_DEMO_LOGIN=true` côté service
 d'authentification.
 
+Le menu utilisateur permet de modifier le pseudo, de choisir le thème
+(système, clair ou sombre) et de se déconnecter. La préférence de thème est
+mémorisée dans le navigateur.
+
 Pour prévisualiser le chat avec les fixtures de `src/mocks/data.ts`, ajouter
 `VITE_USE_MOCKS=true` dans `frontend/.env`, puis redémarrer Vite. La connexion
 reste réelle ; seuls les serveurs, channels, membres et messages sont simulés.
