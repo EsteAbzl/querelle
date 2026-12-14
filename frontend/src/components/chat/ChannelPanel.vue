@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { errorMessage } from '../../api/errors'
 import { useChatStore, type ChannelHistory } from '../../stores/chat'
 import type { Channel, Message } from '../../types'
+import ConnectionStatus from './ConnectionStatus.vue'
 import MessageInput from './MessageInput.vue'
 import MessageList from './MessageList.vue'
 
@@ -64,7 +65,10 @@ watch(
 
 <template>
   <section class="channel-panel">
-    <h2 class="title">#{{ channel.name }}</h2>
+    <header class="title-bar">
+      <h2 class="title">#{{ channel.name }}</h2>
+      <ConnectionStatus />
+    </header>
     <MessageList
       :key="channel.id"
       :channel-name="channel.name"
@@ -93,14 +97,22 @@ watch(
   min-height: 0;
 }
 
-.title {
+.title-bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
   height: var(--header-h);
   padding: 0 calc(var(--gap) * 1.5);
   border-bottom: var(--border);
+}
+
+.title {
+  overflow: hidden;
   font-size: 1.1rem;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .error {
