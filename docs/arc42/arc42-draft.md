@@ -24,7 +24,7 @@ ABEHZELE Esteban · CAPBLANCQ Sylvain · CAZET-SUPERVIELLE Raphaël · CHOSSON C
 8. [Concepts transverses](#8-concepts-transverses) 🚧
 9. [Décisions d'architecture](#9-décisions-darchitecture)
 10. [Exigences de qualité — scénarios](#10-exigences-de-qualité--scénarios)
-11. [Risques et dette technique](#11-risques-et-dette-technique) — dont [points ouverts](#112-points-ouverts)
+11. [Risques et dette technique](#11-risques-et-dette-technique)
 12. [Glossaire](#12-glossaire)
 
 
@@ -349,8 +349,6 @@ sequenceDiagram
 
 > 🚧 **Brouillon**
 
-> ⚠️ Incohérence non tranchée (Prometheus / Grafana) — voir [arc42 §11.2](#112-points-ouverts).
-
 ## 7.1. MVP (rendu et démo)
 
 docker compose up lance, en une seule instance chacun : traefik, front, auth, chat, realtime, postgres 18 (1 instance, 2 bases) et redis (Pub/Sub, non exposé).
@@ -403,13 +401,13 @@ flowchart LR
     pg --- volume
     env -.- auth
 
-    note["Note — MVP :<br/>• un conteneur par service<br/>• Traefik est le seul conteneur publié (80 redirige vers 443) : il termine TLS, sert le front et route l'API et la WebSocket<br/>• /internal/*, PostgreSQL et Redis restent sur le réseau Docker interne<br/>• les données survivent aux redémarrages (volume)"]
+    note["Note — MVP :<br/>• un conteneur par service<br/>• Traefik est le seul conteneur publié (80 redirige vers 443) : il termine TLS, sert le front et route l'API et la WebSocket<br/>• /internal/*, PostgreSQL et Redis restent sur le réseau Docker interne<br/>• Traefik expose ses métriques sur un port interne (8082), non publié<br/>• les données survivent aux redémarrages (volume)"]
     note ~~~ spa
 ```
 
 *Figure 7 — Diagramme de déploiement (MVP)*
 
-Tous les conteneurs tournent sur une seule machine et communiquent par le réseau Docker interne. Le navigateur ne parle qu'à Traefik, seul conteneur publié, en HTTPS / WSS sur `https://localhost` (le port 80 redirige vers 443) ; Traefik termine TLS avec un certificat auto-signé qu'il génère lui-même, à accepter une fois dans le navigateur ([ADR-0013](../adr/0013-tls-traefik.md)). Derrière lui, le trafic interne reste en HTTP. Traefik sert le front et route l'API (REST) et la WebSocket vers les services (une instance par service dans le MVP, dont une seule instance de realtime ; Traefik répartirait la charge entre plusieurs instances en cible, [ADR-0009](../adr/0009-reverse-proxy-traefik.md)). Les appels /internal/* (appartenance), PostgreSQL et Redis ne sont jamais exposés à l'extérieur. Les secrets sont lus dans le fichier .env, et les données survivent aux redémarrages grâce au volume pgdata. Le déploiement cible, avec plusieurs instances, est décrit en 7.2.
+Tous les conteneurs tournent sur une seule machine et communiquent par le réseau Docker interne. Le navigateur ne parle qu'à Traefik, seul conteneur publié, en HTTPS / WSS sur `https://localhost` (le port 80 redirige vers 443) ; Traefik termine TLS avec un certificat auto-signé qu'il génère lui-même, à accepter une fois dans le navigateur ([ADR-0013](../adr/0013-tls-traefik.md)). Derrière lui, le trafic interne reste en HTTP. Traefik sert le front et route l'API (REST) et la WebSocket vers les services (une instance par service dans le MVP, dont une seule instance de realtime ; Traefik répartirait la charge entre plusieurs instances en cible, [ADR-0009](../adr/0009-reverse-proxy-traefik.md)). Les appels /internal/* (appartenance), PostgreSQL et Redis ne sont jamais exposés à l'extérieur. Traefik expose aussi ses métriques (débit, codes de statut, latence par service) sur un port interne non publié ; aucun conteneur ne les collecte dans le MVP ([§8.2](#82-observabilité)). Les secrets sont lus dans le fichier .env, et les données survivent aux redémarrages grâce au volume pgdata. Le déploiement cible, avec plusieurs instances, est décrit en 7.2.
 
 ## 7.2. Cible conçue (non réalisée)
 
@@ -419,7 +417,7 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 | chat | Plusieurs instances derrière Traefik ; ressortir le module `messages` en service quand son volume l'exige ([§8.4](#84-passage-à-léchelle-conçu)). |
 | Temps réel | Plusieurs instances de realtime reliées par Redis Pub/Sub (Redis répliqué ou managé), sans changement de code. |
 | Entrée | Load balancer avec support WebSocket ; pas de sticky session nécessaire (gateway sans état). Certificat Let's Encrypt obtenu et renouvelé par Traefik (`docker-compose.prod.yml`), HSTS ; aucun changement dans les services ([ADR-0013](../adr/0013-tls-traefik.md)). |
-| Supervision | Prometheus + Grafana pour suivre latence, trafic, erreurs et saturation (conçu ⟷ livré dans le MVP). |
+| Supervision | Collecte et affichage des métriques, d'abord celles déjà exposées par Traefik ([§8.2](#82-observabilité)) puis celles des services, pour suivre latence, trafic, erreurs et saturation ; puis alertes, logs centralisés et traces, ajoutés quand le déploiement compte plusieurs instances. |
 
 
 ---
@@ -427,8 +425,6 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 # 8. Concepts transverses
 
 > 🚧 **Brouillon**
-
-> ⚠️ Incohérence non tranchée (Prometheus / Grafana) — voir [arc42 §11.2](#112-points-ouverts).
 
 ## 8.1. Sécurité
 
@@ -454,11 +450,15 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 
 ## 8.2. Observabilité
 
-* Santé : chaque service expose /health.
+* Santé : chaque service expose `/api/<service>/health`, utilisé par les healthchecks Docker ; il ne vérifie aucune dépendance.
 
-* Logs : JSON sur la sortie standard, avec request_id, service, route, status, duration_ms. Le request_id est repris de `X-Request-ID` (ou créé) et renvoyé dans la réponse ; realtime le transmet à chat, et les événements Redis le portent : un message se suit de chat jusqu'à son relais par realtime (`event_relayed`).
+* Logs : JSON sur la sortie standard, avec request_id, service, route, status, duration_ms.
 
-* Conçu ⟷ livré dans le MVP : métriques Prometheus et dashboards Grafana ([§7.2](#72-cible-conçue-non-réalisée)).
+* Corrélation : le request_id est repris de l'en-tête `X-Request-ID` (ou créé) et renvoyé dans la réponse. realtime le transmet à chat lors de la vérification d'appartenance, et les événements Redis le portent : un message se suit de la requête dans chat jusqu'à son relais par realtime (`event_relayed`).
+
+* Métriques : Traefik expose, sur un port interne non publié, le débit, les codes de statut et la latence de chaque service. Rien ne les collecte ni ne les affiche encore.
+
+* Conçu, non livré : collecte et affichage de ces métriques, métriques propres aux services (connexions WebSocket, événements), alertes, logs centralisés et traces, ajoutés quand le déploiement compte plusieurs instances ([§7.2](#72-cible-conçue-non-réalisée)).
 
 ## 8.3. Résilience
 
@@ -507,8 +507,6 @@ Les ADR sont dans le dossier [adr/](../adr/README.md). Récapitulatif :
 | [0012](../adr/0012-fusion-chat.md) | Fusion de community et message en un service chat | Acceptée |
 | [0013](../adr/0013-tls-traefik.md) | HTTPS / WSS terminés par Traefik : auto-signé en local, Let's Encrypt une fois hébergé | Acceptée |
 
-Les choix encore non tranchés sont listés en [§11.2](#112-points-ouverts) ; ils feront l'objet d'une ADR une fois décidés.
-
 
 ---
 
@@ -542,14 +540,6 @@ Idéalement, QS-1 et QS-2 sont démontrés (script de charge k6/Locust + docker 
 | Dépendance au service d'authentification Google | Connexion impossible si Google est indisponible ou si le client OAuth n'est pas configuré | Lancement du service auth en mode demo qui permet de se connecter en contournant l'authentification Google (AUTH_DEMO_LOGIN=true, ADR-0008).  |
 | chat concentre le trafic des serveurs et des messages | Une surcharge des messages ralentit aussi la gestion des serveurs et la route interne appelée par realtime | Plusieurs instances de chat en cible ; frontière interne pour ressortir `messages` ([ADR-0012](../adr/0012-fusion-chat.md)). |
 | « Bus factor » : chacun doit savoir répondre sur tout | Mauvaise note individuelle | Revue croisée des PR. |
-
-## 11.2. Points ouverts
-
-Incohérences connues entre les documents, non tranchées. Les options sont écrites sur place, séparées par ⟷ (`grep -rn '⟷' docs/` les liste toutes) ; la première est celle de la version actuelle et ne vaut pas préférence. Un contenu qui ne développe qu'une option porte l'étiquette *(option : …)*.
-
-| Point | Options | Emplacements | Constat |
-| --- | --- | --- | --- |
-| Prometheus / Grafana | conçu ⟷ livré dans le MVP | §7.2, §8.2 | Aucune ADR ne tranche la supervision ; §7.2 et §8.2 la disent conçue mais non réalisée. |
 
 
 ---
