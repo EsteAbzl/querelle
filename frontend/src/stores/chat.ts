@@ -44,6 +44,8 @@ export const useChatStore = defineStore('chat', () => {
   const activeServerId = ref<string | null>(null)
   const activeChannelId = ref<string | null>(null)
   const serversLoaded = ref(false)
+  /** Servers being left on purpose: their `unsubscribed` is not a kick. */
+  const leaving = new Set<string>()
 
   // ---- Getters -------------------------------------------------------------
 
@@ -220,8 +222,18 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   async function leaveServer(serverId: string): Promise<void> {
-    await api.leaveServer(serverId)
-    forgetServer(serverId)
+    // The realtime `unsubscribed` may arrive before the response.
+    leaving.add(serverId)
+    try {
+      await api.leaveServer(serverId)
+      forgetServer(serverId)
+    } finally {
+      leaving.delete(serverId)
+    }
+  }
+
+  function isLeaving(serverId: string): boolean {
+    return leaving.has(serverId)
   }
 
   async function kickMember(serverId: string, userId: string): Promise<void> {
@@ -324,6 +336,7 @@ export const useChatStore = defineStore('chat', () => {
     joinServer,
     createInvite,
     leaveServer,
+    isLeaving,
     kickMember,
     // channels
     createChannel,
