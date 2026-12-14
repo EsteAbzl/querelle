@@ -38,6 +38,8 @@ defineEmits<{
       <ChannelList
         :channels="channels"
         :active-id="activeChannelId"
+        :server-id="server?.id ?? null"
+        :role="server?.role ?? null"
         @select="$emit('selectChannel', $event)"
       />
     </BaseState>

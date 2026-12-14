@@ -127,9 +127,12 @@ onMounted(loadServers)
     <template #aside>
       <MemberList
         v-if="chat.activeServerId"
+        :server-id="chat.activeServerId"
         :members="chat.activeMembers"
         :loading="serverLoading"
         :error="serverError"
+        :is-admin="chat.activeRole === 'admin'"
+        :current-user-id="session.me?.id ?? null"
         @retry="retryServer"
       />
     </template>
