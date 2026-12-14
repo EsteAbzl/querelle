@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The active server is the first one until routes exist.
-
 import { computed, onMounted, ref } from 'vue'
 import { errorMessage } from '../api/errors'
 import AppHeader from '../components/AppHeader.vue'
@@ -38,7 +36,8 @@ async function loadServers(): Promise<void> {
     serversError.value = errorMessage(error)
     return
   }
-  const first = chat.servers[0]
+  const active = chat.servers.find((server) => server.id === chat.activeServerId)
+  const first = active ?? chat.servers[0]
   if (first) await openServer(first.id)
 }
 
@@ -71,6 +70,11 @@ function retryChannel(): void {
   if (chat.activeChannelId) void openChannel(chat.activeChannelId)
 }
 
+async function openFirstRemainingServer(): Promise<void> {
+  const first = chat.servers[0]
+  if (first) await openServer(first.id)
+}
+
 onMounted(loadServers)
 </script>
 
@@ -81,11 +85,14 @@ onMounted(loadServers)
     </template>
     <template #sidebar>
       <ServerSidebar
+        :servers="chat.servers"
         :server="chat.activeServer"
         :channels="chat.activeChannels"
         :active-channel-id="chat.activeChannelId"
         :loading="serversLoading || serverLoading"
         :error="serverError"
+        @select-server="openServer"
+        @server-left="openFirstRemainingServer"
         @select-channel="openChannel"
         @retry="retryServer"
       />
