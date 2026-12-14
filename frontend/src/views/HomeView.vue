@@ -8,12 +8,13 @@ import BaseState from '../components/base/BaseState.vue'
 import ChannelPanel from '../components/chat/ChannelPanel.vue'
 import MemberList from '../components/server/MemberList.vue'
 import ServerSidebar from '../components/server/ServerSidebar.vue'
-import { useCurrentUser } from '../composables/useCurrentUser'
 import AppLayout from '../layouts/AppLayout.vue'
+import { currentUser as mockCurrentUser } from '../mocks/data'
 import { useChatStore } from '../stores/chat'
+import { useSessionStore } from '../stores/session'
 
 const chat = useChatStore()
-const me = useCurrentUser()
+const session = useSessionStore()
 
 const serversError = ref<string | null>(null)
 /** Channels and members of the active server (they load together). */
@@ -76,7 +77,7 @@ onMounted(loadServers)
 <template>
   <AppLayout>
     <template #header>
-      <AppHeader :username="me?.username ?? ''" />
+      <AppHeader :username="session.me?.username ?? ''" :mock-data="chat.isMockMode" />
     </template>
     <template #sidebar>
       <ServerSidebar
@@ -96,7 +97,7 @@ onMounted(loadServers)
         :messages="chat.activeHistory?.messages ?? []"
         :loading="messagesLoading"
         :error="channelError"
-        :current-user-id="me?.id ?? null"
+        :current-user-id="chat.isMockMode ? mockCurrentUser.id : (session.me?.id ?? null)"
         @retry="retryChannel"
       />
       <div v-else class="main-state">
