@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_AuthConnexion" targetNamespace="https://querelle/bpmn/auth">
+  <bpmn:collaboration id="Collab_Connexion">
+    <bpmn:participant id="P_Querelle" name="Querelle : connexion" processRef="Process_Connexion" />
+    <bpmn:participant id="P_Google" name="Google" />
+    <bpmn:messageFlow id="MF_Credentials" name="identifiants et consentement" sourceRef="T_Google" targetRef="P_Google" />
+    <bpmn:messageFlow id="MF_Code" name="code" sourceRef="T_Verify" targetRef="P_Google" />
+    <bpmn:messageFlow id="MF_IdToken" name="id_token" sourceRef="P_Google" targetRef="T_Verify" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Connexion" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Connexion">
+      <bpmn:lane id="Lane_User" name="Utilisateur (navigateur + front)">
+        <bpmn:flowNodeRef>S_Open</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_LoginPage</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Google</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Error</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>G_Pseudo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Choose</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Home</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>E_Connected</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Auth" name="Service auth">
+        <bpmn:flowNodeRef>T_Check</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>G_Session</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Redirect</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Verify</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>G_Valid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Find</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Session</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>G_Merge2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Token</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Save</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>G_Free</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="S_Open" name="Ouvre Querelle" />
+    <bpmn:task id="T_Check" name="Lire le cookie refresh (POST /refresh)" />
+    <bpmn:exclusiveGateway id="G_Session" name="Session valide ?" />
+    <bpmn:task id="T_LoginPage" name="Afficher la page de connexion" />
+    <bpmn:task id="T_Redirect" name="Rediriger vers Google (state, nonce)" />
+    <bpmn:task id="T_Google" name="Se connecter chez Google" />
+    <bpmn:task id="T_Verify" name="Échanger le code, vérifier l'id_token" />
+    <bpmn:exclusiveGateway id="G_Valid" name="Réponse valide ?" />
+    <bpmn:task id="T_Error" name="Afficher l'erreur Google" />
+    <bpmn:task id="T_Find" name="Trouver ou créer le compte">
+      <bpmn:dataOutputAssociation id="DA_Find">
+        <bpmn:targetRef>DS_AuthDb</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:task>
+    <bpmn:task id="T_Session" name="Ouvrir la session (cookie refresh, 7 j)">
+      <bpmn:dataOutputAssociation id="DA_Session">
+        <bpmn:targetRef>DS_AuthDb</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="G_Merge2" />
+    <bpmn:task id="T_Token" name="Émettre l'access token (JWT, 15 min)" />
+    <bpmn:exclusiveGateway id="G_Pseudo" name="Pseudo choisi ?" />
+    <bpmn:task id="T_Choose" name="Choisir un pseudo" />
+    <bpmn:task id="T_Save" name="Enregistrer le pseudo (PATCH /me)" />
+    <bpmn:exclusiveGateway id="G_Free" name="Pseudo libre ?" />
+    <bpmn:task id="T_Home" name="Afficher l'accueil" />
+    <bpmn:endEvent id="E_Connected" name="Connecté" />
+    <bpmn:dataStoreReference id="DS_AuthDb" name="auth_db" />
+    <bpmn:sequenceFlow id="F1" sourceRef="S_Open" targetRef="T_Check" />
+    <bpmn:sequenceFlow id="F2" sourceRef="T_Check" targetRef="G_Session" />
+    <bpmn:sequenceFlow id="F3" name="non" sourceRef="G_Session" targetRef="T_LoginPage" />
+    <bpmn:sequenceFlow id="F4" name="oui" sourceRef="G_Session" targetRef="G_Merge2" />
+    <bpmn:sequenceFlow id="F5" sourceRef="T_LoginPage" targetRef="T_Redirect" />
+    <bpmn:sequenceFlow id="F8" sourceRef="T_Redirect" targetRef="T_Google" />
+    <bpmn:sequenceFlow id="F9" sourceRef="T_Google" targetRef="T_Verify" />
+    <bpmn:sequenceFlow id="F10" sourceRef="T_Verify" targetRef="G_Valid" />
+    <bpmn:sequenceFlow id="F11" name="non" sourceRef="G_Valid" targetRef="T_Error" />
+    <bpmn:sequenceFlow id="F12" sourceRef="T_Error" targetRef="T_LoginPage" />
+    <bpmn:sequenceFlow id="F13" name="oui" sourceRef="G_Valid" targetRef="T_Find" />
+    <bpmn:sequenceFlow id="F14" sourceRef="T_Find" targetRef="T_Session" />
+    <bpmn:sequenceFlow id="F17" sourceRef="T_Session" targetRef="G_Merge2" />
+    <bpmn:sequenceFlow id="F18" sourceRef="G_Merge2" targetRef="T_Token" />
+    <bpmn:sequenceFlow id="F19" sourceRef="T_Token" targetRef="G_Pseudo" />
+    <bpmn:sequenceFlow id="F20" name="oui" sourceRef="G_Pseudo" targetRef="T_Home" />
+    <bpmn:sequenceFlow id="F21" name="non" sourceRef="G_Pseudo" targetRef="T_Choose" />
+    <bpmn:sequenceFlow id="F22" sourceRef="T_Choose" targetRef="T_Save" />
+    <bpmn:sequenceFlow id="F23" sourceRef="T_Save" targetRef="G_Free" />
+    <bpmn:sequenceFlow id="F24" name="non (409)" sourceRef="G_Free" targetRef="T_Choose" />
+    <bpmn:sequenceFlow id="F25" name="oui" sourceRef="G_Free" targetRef="T_Home" />
+    <bpmn:sequenceFlow id="F26" sourceRef="T_Home" targetRef="E_Connected" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Connexion">
+    <bpmndi:BPMNPlane id="Plane_Connexion" bpmnElement="Collab_Connexion">
+      <bpmndi:BPMNShape id="P_Querelle_di" bpmnElement="P_Querelle" isHorizontal="true"><dc:Bounds x="100" y="80" width="2400" height="400" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_User_di" bpmnElement="Lane_User" isHorizontal="true"><dc:Bounds x="130" y="80" width="2370" height="200" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Auth_di" bpmnElement="Lane_Auth" isHorizontal="true"><dc:Bounds x="130" y="280" width="2370" height="200" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="P_Google_di" bpmnElement="P_Google" isHorizontal="true"><dc:Bounds x="100" y="540" width="2400" height="60" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Open_di" bpmnElement="S_Open"><dc:Bounds x="172" y="162" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Check_di" bpmnElement="T_Check"><dc:Bounds x="240" y="310" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_Session_di" bpmnElement="G_Session" isMarkerVisible="true"><dc:Bounds x="390" y="325" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="445" y="298" width="70" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_LoginPage_di" bpmnElement="T_LoginPage"><dc:Bounds x="480" y="140" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Redirect_di" bpmnElement="T_Redirect"><dc:Bounds x="720" y="310" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Google_di" bpmnElement="T_Google"><dc:Bounds x="870" y="140" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Verify_di" bpmnElement="T_Verify"><dc:Bounds x="1020" y="310" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_Valid_di" bpmnElement="G_Valid" isMarkerVisible="true"><dc:Bounds x="1170" y="325" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Error_di" bpmnElement="T_Error"><dc:Bounds x="1145" y="140" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Find_di" bpmnElement="T_Find"><dc:Bounds x="1270" y="310" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Session_di" bpmnElement="T_Session"><dc:Bounds x="1520" y="310" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DS_AuthDb_di" bpmnElement="DS_AuthDb"><dc:Bounds x="1545" y="395" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="1601" y="413" width="40" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_Merge2_di" bpmnElement="G_Merge2" isMarkerVisible="true"><dc:Bounds x="1670" y="325" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Token_di" bpmnElement="T_Token"><dc:Bounds x="1770" y="310" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_Pseudo_di" bpmnElement="G_Pseudo" isMarkerVisible="true"><dc:Bounds x="1920" y="155" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="1858" y="212" width="60" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Choose_di" bpmnElement="T_Choose"><dc:Bounds x="2020" y="140" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Save_di" bpmnElement="T_Save"><dc:Bounds x="2020" y="310" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_Free_di" bpmnElement="G_Free" isMarkerVisible="true"><dc:Bounds x="2170" y="325" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Home_di" bpmnElement="T_Home"><dc:Bounds x="2270" y="140" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="E_Connected_di" bpmnElement="E_Connected"><dc:Bounds x="2420" y="162" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1"><di:waypoint x="208" y="180" /><di:waypoint x="290" y="180" /><di:waypoint x="290" y="310" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2"><di:waypoint x="340" y="350" /><di:waypoint x="390" y="350" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3"><di:waypoint x="415" y="325" /><di:waypoint x="415" y="180" /><di:waypoint x="480" y="180" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4"><di:waypoint x="415" y="375" /><di:waypoint x="415" y="455" /><di:waypoint x="1695" y="455" /><di:waypoint x="1695" y="375" /><bpmndi:BPMNLabel><dc:Bounds x="422" y="425" width="20" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5"><di:waypoint x="580" y="180" /><di:waypoint x="770" y="180" /><di:waypoint x="770" y="310" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F8_di" bpmnElement="F8"><di:waypoint x="820" y="350" /><di:waypoint x="940" y="350" /><di:waypoint x="940" y="220" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F9_di" bpmnElement="F9"><di:waypoint x="970" y="180" /><di:waypoint x="1070" y="180" /><di:waypoint x="1070" y="310" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F10_di" bpmnElement="F10"><di:waypoint x="1120" y="350" /><di:waypoint x="1170" y="350" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F11_di" bpmnElement="F11"><di:waypoint x="1195" y="325" /><di:waypoint x="1195" y="220" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F12_di" bpmnElement="F12"><di:waypoint x="1195" y="140" /><di:waypoint x="1195" y="110" /><di:waypoint x="530" y="110" /><di:waypoint x="530" y="140" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F13_di" bpmnElement="F13"><di:waypoint x="1220" y="350" /><di:waypoint x="1270" y="350" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F14_di" bpmnElement="F14"><di:waypoint x="1370" y="350" /><di:waypoint x="1520" y="350" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F17_di" bpmnElement="F17"><di:waypoint x="1620" y="350" /><di:waypoint x="1670" y="350" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F18_di" bpmnElement="F18"><di:waypoint x="1720" y="350" /><di:waypoint x="1770" y="350" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F19_di" bpmnElement="F19"><di:waypoint x="1870" y="350" /><di:waypoint x="1945" y="350" /><di:waypoint x="1945" y="205" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F20_di" bpmnElement="F20"><di:waypoint x="1945" y="155" /><di:waypoint x="1945" y="105" /><di:waypoint x="2320" y="105" /><di:waypoint x="2320" y="140" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F21_di" bpmnElement="F21"><di:waypoint x="1970" y="180" /><di:waypoint x="2020" y="180" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F22_di" bpmnElement="F22"><di:waypoint x="2070" y="220" /><di:waypoint x="2070" y="310" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F23_di" bpmnElement="F23"><di:waypoint x="2120" y="350" /><di:waypoint x="2170" y="350" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F24_di" bpmnElement="F24"><di:waypoint x="2195" y="325" /><di:waypoint x="2195" y="180" /><di:waypoint x="2120" y="180" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F25_di" bpmnElement="F25"><di:waypoint x="2220" y="350" /><di:waypoint x="2320" y="350" /><di:waypoint x="2320" y="220" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F26_di" bpmnElement="F26"><di:waypoint x="2370" y="180" /><di:waypoint x="2420" y="180" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DA_Find_di" bpmnElement="DA_Find"><di:waypoint x="1350" y="390" /><di:waypoint x="1545" y="415" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DA_Session_di" bpmnElement="DA_Session"><di:waypoint x="1570" y="390" /><di:waypoint x="1570" y="395" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Credentials_di" bpmnElement="MF_Credentials"><di:waypoint x="890" y="220" /><di:waypoint x="890" y="540" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Code_di" bpmnElement="MF_Code"><di:waypoint x="1050" y="390" /><di:waypoint x="1050" y="540" /><bpmndi:BPMNLabel><dc:Bounds x="1020" y="500" width="26" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_IdToken_di" bpmnElement="MF_IdToken"><di:waypoint x="1090" y="540" /><di:waypoint x="1090" y="390" /><bpmndi:BPMNLabel><dc:Bounds x="1096" y="500" width="40" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

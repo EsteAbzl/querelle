@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_AuthSession" targetNamespace="https://querelle/bpmn/auth">
+  <bpmn:collaboration id="Collab_Session">
+    <bpmn:participant id="P_Refresh" name="auth : POST /refresh" processRef="Process_Refresh" />
+    <bpmn:participant id="P_Logout" name="auth : POST /logout" processRef="Process_Logout" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Refresh" isExecutable="false">
+    <bpmn:startEvent id="S_Refresh" name="Cookie refresh reçu">
+      <bpmn:messageEventDefinition id="MED_Refresh" />
+    </bpmn:startEvent>
+    <bpmn:task id="T_Lookup" name="Chercher l'empreinte et verrouiller la ligne" />
+    <bpmn:exclusiveGateway id="G_Valid" name="Connu, non expiré, non révoqué ?" />
+    <bpmn:exclusiveGateway id="G_Used" name="Déjà utilisé ?" />
+    <bpmn:task id="T_Rotate" name="Marquer utilisé, créer le suivant (même famille)" />
+    <bpmn:task id="T_Issue" name="Émettre l'access token + nouveau cookie" />
+    <bpmn:endEvent id="E_Ok" name="200" />
+    <bpmn:task id="T_Grace" name="Émettre l'access token, sans nouveau cookie" />
+    <bpmn:endEvent id="E_Grace" name="200 (autre onglet)" />
+    <bpmn:task id="T_Revoke" name="Révoquer toute la famille, journaliser le vol" />
+    <bpmn:task id="T_Reject" name="Effacer le cookie" />
+    <bpmn:endEvent id="E_Reject" name="401 : se reconnecter" />
+    <bpmn:sequenceFlow id="R1" sourceRef="S_Refresh" targetRef="T_Lookup" />
+    <bpmn:sequenceFlow id="R2" sourceRef="T_Lookup" targetRef="G_Valid" />
+    <bpmn:sequenceFlow id="R3" name="oui" sourceRef="G_Valid" targetRef="G_Used" />
+    <bpmn:sequenceFlow id="R4" name="non" sourceRef="G_Valid" targetRef="T_Reject" />
+    <bpmn:sequenceFlow id="R5" name="non" sourceRef="G_Used" targetRef="T_Rotate" />
+    <bpmn:sequenceFlow id="R6" name="oui, il y a 10 s au plus" sourceRef="G_Used" targetRef="T_Grace" />
+    <bpmn:sequenceFlow id="R7" name="oui, il y a plus de 10 s" sourceRef="G_Used" targetRef="T_Revoke" />
+    <bpmn:sequenceFlow id="R8" sourceRef="T_Rotate" targetRef="T_Issue" />
+    <bpmn:sequenceFlow id="R9" sourceRef="T_Issue" targetRef="E_Ok" />
+    <bpmn:sequenceFlow id="R10" sourceRef="T_Grace" targetRef="E_Grace" />
+    <bpmn:sequenceFlow id="R11" sourceRef="T_Revoke" targetRef="T_Reject" />
+    <bpmn:sequenceFlow id="R12" sourceRef="T_Reject" targetRef="E_Reject" />
+  </bpmn:process>
+  <bpmn:process id="Process_Logout" isExecutable="false">
+    <bpmn:startEvent id="S_Logout" name="Déconnexion demandée">
+      <bpmn:messageEventDefinition id="MED_Logout" />
+    </bpmn:startEvent>
+    <bpmn:task id="T_RevokeFamily" name="Révoquer la famille du cookie (s'il y en a un)" />
+    <bpmn:task id="T_Clear" name="Effacer le cookie" />
+    <bpmn:endEvent id="E_Logout" name="204" />
+    <bpmn:sequenceFlow id="L1" sourceRef="S_Logout" targetRef="T_RevokeFamily" />
+    <bpmn:sequenceFlow id="L2" sourceRef="T_RevokeFamily" targetRef="T_Clear" />
+    <bpmn:sequenceFlow id="L3" sourceRef="T_Clear" targetRef="E_Logout" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Session">
+    <bpmndi:BPMNPlane id="Plane_Session" bpmnElement="Collab_Session">
+      <bpmndi:BPMNShape id="P_Refresh_di" bpmnElement="P_Refresh" isHorizontal="true"><dc:Bounds x="100" y="120" width="900" height="440" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Refresh_di" bpmnElement="S_Refresh"><dc:Bounds x="160" y="302" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Lookup_di" bpmnElement="T_Lookup"><dc:Bounds x="240" y="280" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_Valid_di" bpmnElement="G_Valid" isMarkerVisible="true"><dc:Bounds x="390" y="295" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="330" y="244" width="80" height="40" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_Used_di" bpmnElement="G_Used" isMarkerVisible="true"><dc:Bounds x="480" y="295" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="436" y="352" width="60" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Rotate_di" bpmnElement="T_Rotate"><dc:Bounds x="580" y="280" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Issue_di" bpmnElement="T_Issue"><dc:Bounds x="730" y="280" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="E_Ok_di" bpmnElement="E_Ok"><dc:Bounds x="880" y="302" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Grace_di" bpmnElement="T_Grace"><dc:Bounds x="580" y="160" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="E_Grace_di" bpmnElement="E_Grace"><dc:Bounds x="880" y="182" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Revoke_di" bpmnElement="T_Revoke"><dc:Bounds x="580" y="400" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Reject_di" bpmnElement="T_Reject"><dc:Bounds x="730" y="400" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="E_Reject_di" bpmnElement="E_Reject"><dc:Bounds x="880" y="422" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="R1_di" bpmnElement="R1"><di:waypoint x="196" y="320" /><di:waypoint x="240" y="320" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="R2_di" bpmnElement="R2"><di:waypoint x="340" y="320" /><di:waypoint x="390" y="320" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="R3_di" bpmnElement="R3"><di:waypoint x="440" y="320" /><di:waypoint x="480" y="320" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="R4_di" bpmnElement="R4"><di:waypoint x="415" y="345" /><di:waypoint x="415" y="520" /><di:waypoint x="780" y="520" /><di:waypoint x="780" y="480" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="R5_di" bpmnElement="R5"><di:waypoint x="530" y="320" /><di:waypoint x="580" y="320" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="R6_di" bpmnElement="R6"><di:waypoint x="505" y="295" /><di:waypoint x="505" y="200" /><di:waypoint x="580" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="R7_di" bpmnElement="R7"><di:waypoint x="505" y="345" /><di:waypoint x="505" y="440" /><di:waypoint x="580" y="440" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="R8_di" bpmnElement="R8"><di:waypoint x="680" y="320" /><di:waypoint x="730" y="320" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="R9_di" bpmnElement="R9"><di:waypoint x="830" y="320" /><di:waypoint x="880" y="320" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="R10_di" bpmnElement="R10"><di:waypoint x="680" y="200" /><di:waypoint x="880" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="R11_di" bpmnElement="R11"><di:waypoint x="680" y="440" /><di:waypoint x="730" y="440" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="R12_di" bpmnElement="R12"><di:waypoint x="830" y="440" /><di:waypoint x="880" y="440" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="P_Logout_di" bpmnElement="P_Logout" isHorizontal="true"><dc:Bounds x="100" y="600" width="900" height="160" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Logout_di" bpmnElement="S_Logout"><dc:Bounds x="160" y="662" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_RevokeFamily_di" bpmnElement="T_RevokeFamily"><dc:Bounds x="240" y="640" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Clear_di" bpmnElement="T_Clear"><dc:Bounds x="390" y="640" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="E_Logout_di" bpmnElement="E_Logout"><dc:Bounds x="540" y="662" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="L1_di" bpmnElement="L1"><di:waypoint x="196" y="680" /><di:waypoint x="240" y="680" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="L2_di" bpmnElement="L2"><di:waypoint x="340" y="680" /><di:waypoint x="390" y="680" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="L3_di" bpmnElement="L3"><di:waypoint x="490" y="680" /><di:waypoint x="540" y="680" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
