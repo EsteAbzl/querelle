@@ -187,20 +187,56 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
-  /** After a WebSocket reconnection: fetches what was missed in the loaded channels. */
+  /**
+   * After a (re)subscription: fetches what was missed while events were not
+   * received, for the data already loaded. Channels and members are reloaded,
+   * then each opened channel gets the messages after its newest one. A failing
+   * channel does not stop the others; the first error is rethrown at the end.
+   */
   async function catchUp(serverId: string): Promise<void> {
-    for (const channel of channelsByServer.value[serverId] ?? []) {
+    if (channelsByServer.value[serverId] === undefined) return // never opened
+    const [channels, members] = await Promise.all([
+      api.listChannels(serverId),
+      api.listMembers(serverId),
+    ])
+    if (!servers.value.some((s) => s.id === serverId)) return // forgotten meanwhile
+    channelsByServer.value[serverId] = channels
+    membersByServer.value[serverId] = members
+
+    let failure: unknown = null
+    for (const channel of channels) {
       const history = historyByChannel.value[channel.id]
-      const newest = history?.messages.at(-1)
-      if (!newest) continue
-      let page: Message[]
-      let after = newest.id
-      do {
-        page = await api.listMessages(serverId, channel.id, { after })
-        insertMessages(channel.id, page)
-        after = page.at(-1)?.id ?? after
-      } while (page.length === MESSAGE_PAGE_SIZE)
+      // First load in flight: it will return the latest messages anyway.
+      if (!history || (history.loading && history.messages.length === 0)) continue
+      try {
+        await catchUpChannel(serverId, channel.id, history)
+      } catch (error) {
+        failure ??= error
+      }
     }
+    if (failure) throw failure
+  }
+
+  async function catchUpChannel(
+    serverId: string,
+    channelId: string,
+    history: ChannelHistory,
+  ): Promise<void> {
+    const newest = history.messages.at(-1)
+    if (!newest) {
+      // Empty when loaded: no id to start after, take the latest page.
+      const page = await api.listMessages(serverId, channelId)
+      insertMessages(channelId, page)
+      history.hasOlder = page.length === MESSAGE_PAGE_SIZE
+      return
+    }
+    let page: Message[]
+    let after = newest.id
+    do {
+      page = await api.listMessages(serverId, channelId, { after })
+      insertMessages(channelId, page)
+      after = page.at(-1)?.id ?? after
+    } while (page.length === MESSAGE_PAGE_SIZE)
   }
 
   // ---- Servers and members -------------------------------------------------

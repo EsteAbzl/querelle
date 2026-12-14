@@ -1,12 +1,17 @@
 // Links the WebSocket (api/realtime.ts) to the stores.
 //
 // - Connected while a session with a username exists, closed on logout.
-// - Follows the active server only: subscribe on selection, unsubscribe on change.
+// - Follows one server, the active one: subscribe on selection, unsubscribe on
+//   change. follow() lets the caller wait for `subscribed` before loading the
+//   history (arc42 §6.2).
+// - Each `subscribed` catches up what was missed (reconnection, or coming back
+//   to a server whose data is cached).
 // - Events go to chat.applyEvent; a server the user lost access to is forgotten,
 //   with a notice.
 
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
+import { errorMessage } from '../api/errors'
 import { RealtimeConnection, type ConnectionStatus } from '../api/realtime'
 import { useChatStore } from './chat'
 import { useSessionStore } from './session'
@@ -29,7 +34,15 @@ export const useRealtimeStore = defineStore('realtime', () => {
         lostAccess(event.data.server_id)
       }
     },
-    onSubscribed() {},
+    onSubscribed(serverId) {
+      // No-op the first time (nothing loaded yet): the caller loads after this.
+      chat.catchUp(serverId).catch((error) => {
+        ui.notify({
+          kind: 'error',
+          text: `Messages manqués non récupérés : ${errorMessage(error)}`,
+        })
+      })
+    },
     onRemoved: lostAccess,
     onForbidden: lostAccess,
   })
@@ -40,12 +53,24 @@ export const useRealtimeStore = defineStore('realtime', () => {
     // Leaving on purpose also ends in `unsubscribed` (removed): no notice then.
     const notify = server !== undefined && !chat.isLeaving(serverId)
     chat.forgetServer(serverId)
+    // Refused while being opened: follow the active server again.
+    if (followed === serverId) setFollowed(chat.activeServerId)
     if (notify) ui.notify({ text: `Vous n'avez plus accès au serveur « ${server.name} ».` })
   }
 
   const enabled = computed(
     () => session.status === 'authenticated' && !!session.me?.username && !chat.isMockMode,
   )
+
+  /** The server whose events we want: the one being opened, else the active one. */
+  let followed: string | null = null
+
+  function setFollowed(serverId: string | null): void {
+    if (serverId === followed) return
+    if (followed) connection.unsubscribe(followed)
+    followed = serverId
+    if (serverId && enabled.value) connection.subscribe(serverId)
+  }
 
   watch(
     enabled,
@@ -55,20 +80,23 @@ export const useRealtimeStore = defineStore('realtime', () => {
         return
       }
       connection.connect()
-      if (chat.activeServerId) connection.subscribe(chat.activeServerId)
+      if (followed) connection.subscribe(followed)
     },
     { immediate: true },
   )
 
-  // Synchronous: the subscription must be requested before the caller waits for it.
-  watch(
-    () => chat.activeServerId,
-    (serverId, previous) => {
-      if (previous && previous !== serverId) connection.unsubscribe(previous)
-      if (serverId && enabled.value) connection.subscribe(serverId)
-    },
-    { flush: 'sync' },
-  )
+  // Server changed elsewhere (forgotten, opened from an invite).
+  watch(() => chat.activeServerId, setFollowed, { flush: 'sync' })
 
-  return { status }
+  /**
+   * Subscribes to a server about to be opened. Resolves once it is subscribed
+   * (true), or false on refusal, on another follow(), or after timeoutMs: the
+   * history is then loaded anyway and the next `subscribed` catches up.
+   */
+  function follow(serverId: string, timeoutMs = 3_000): Promise<boolean> {
+    setFollowed(serverId)
+    return enabled.value ? connection.waitSubscribed(serverId, timeoutMs) : Promise.resolve(false)
+  }
+
+  return { status, follow }
 })
