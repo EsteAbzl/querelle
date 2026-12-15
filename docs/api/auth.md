@@ -4,7 +4,7 @@
 
 Connexion Google, comptes et jetons. Ne connaît rien des serveurs.
 
-Jetons : [ADR-0008](../adr/0008-authentification-jwt.md). Scénario de connexion : [arc42 §6.3](../arc42/arc42-draft.md#63-authentification-connexion-google).
+Jetons : [ADR-0008](../adr/0008-authentification-jwt.md). Scénario de connexion : [arc42 §6.3](../arc42/arc42.md#63-authentification-connexion-google).
 
 | Méthode | Route | Authentification | Succès |
 | --- | --- | --- | --- |

@@ -87,4 +87,4 @@ Les événements publiés sur Redis ont la forme `{ "type", "version", "id", "oc
 
 Côté front (`frontend/src/api/realtime.ts`) : token renouvelé une minute avant son expiration (au plus un quart de sa durée de vie), et renvoyé sur la WebSocket à chaque renouvellement ; après 4001 / 4002, refresh puis reconnexion immédiate (avec backoff si cela se répète) ; sinon backoff exponentiel de 1 s à 30 s (±20 %), raccourci au retour du réseau ou quand l'onglet redevient visible. Chaque `subscribed` déclenche le rattrapage des données déjà chargées (channels, membres, messages `?after=`).
 
-Scénario de connexion / reconnexion : [arc42 §6.2](../arc42/arc42-draft.md#62-connexion--reconnexion-websocket-et-rattrapage).
+Scénario de connexion / reconnexion : [arc42 §6.2](../arc42/arc42.md#62-connexion--reconnexion-websocket-et-rattrapage).

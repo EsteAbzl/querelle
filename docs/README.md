@@ -2,7 +2,7 @@
 
 Ordre de lecture conseillé :
 
-1. [Architecture (arc42)](arc42/arc42-draft.md) — objectifs, contexte, vues, concepts, risques.
+1. [Architecture (arc42)](arc42/arc42.md) — objectifs, contexte, vues, concepts, risques.
 2. [Contrat d'API](api/README.md) — routes par service et protocole WebSocket (pour le front).
 3. [Décisions d'architecture (ADR)](adr/README.md) — pourquoi chaque choix a été fait.
 
@@ -14,10 +14,10 @@ Les diagrammes sont de trois types :
 
 ## Brouillons 🚧
 
-- [arc42 §3 Contexte et périmètre](arc42/arc42-draft.md#3-contexte-et-périmètre)
-- [arc42 §4 Stratégie de solution](arc42/arc42-draft.md#4-stratégie-de-solution)
-- [arc42 §5 Vue en briques](arc42/arc42-draft.md#5-vue-en-briques-containers)
-- [arc42 §6 Vue d'exécution](arc42/arc42-draft.md#6-vue-dexécution-scénarios-clés)
-- [arc42 §7 Déploiement](arc42/arc42-draft.md#7-vue-de-déploiement)
-- [arc42 §8 Concepts transverses](arc42/arc42-draft.md#8-concepts-transverses)
+- [arc42 §3 Contexte et périmètre](arc42/arc42.md#3-contexte-et-périmètre)
+- [arc42 §4 Stratégie de solution](arc42/arc42.md#4-stratégie-de-solution)
+- [arc42 §5 Vue en briques](arc42/arc42.md#5-vue-en-briques-containers)
+- [arc42 §6 Vue d'exécution](arc42/arc42.md#6-vue-dexécution-scénarios-clés)
+- [arc42 §7 Déploiement](arc42/arc42.md#7-vue-de-déploiement)
+- [arc42 §8 Concepts transverses](arc42/arc42.md#8-concepts-transverses)
 - [Contrat d'API](api/README.md) (tous les fichiers sauf [auth](api/auth.md))

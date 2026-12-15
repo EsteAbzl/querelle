@@ -47,7 +47,7 @@ Après chaque écriture (commit), chat publie sur le topic Redis `server:{server
 | Méthode | Route | Remarque |
 | --- | --- | --- |
 | POST | `/api/servers/{sid}/channels/{id}/messages` | Publie `message.created`. `{content}` : 1 à 2000 caractères, espaces autour retirés. Renvoie 201 `{id, server_id, channel_id, author_id, author_username, content, created_at}` ; 403 si non-membre, 404 si le channel n'est pas dans ce serveur |
-| GET | `/api/servers/{sid}/channels/{id}/messages ?before={msg_id} \| ?after={msg_id} &limit=50` | requis par le rattrapage [§6.2](../arc42/arc42-draft.md#62-connexion--reconnexion-websocket-et-rattrapage). Une page toujours du plus ancien au plus récent : sans paramètre, les derniers messages ; `before`, ceux juste avant ; `after`, ceux juste après. `limit` de 1 à 100. `before` et `after` ensemble : 422. Les messages supprimés n'apparaissent pas |
+| GET | `/api/servers/{sid}/channels/{id}/messages ?before={msg_id} \| ?after={msg_id} &limit=50` | requis par le rattrapage [§6.2](../arc42/arc42.md#62-connexion--reconnexion-websocket-et-rattrapage). Une page toujours du plus ancien au plus récent : sans paramètre, les derniers messages ; `before`, ceux juste avant ; `after`, ceux juste après. `limit` de 1 à 100. `before` et `after` ensemble : 422. Les messages supprimés n'apparaissent pas |
 | DELETE | `/api/messages/{id}` | Auteur du message (MSG-05) ou `admin` du serveur (MOD-04) ; publie `message.deleted`. Suppression logique : le texte est effacé. 404 si le message n'existe pas ou est déjà supprimé |
 
 ## Route interne (appelée par realtime)

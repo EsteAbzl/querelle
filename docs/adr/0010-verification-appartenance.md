@@ -13,7 +13,7 @@ chat est la source de vérité des appartenances (ADR-0012) ; les rôles ne sont
 
 ## Décision
 
-- **`server_id` dans l'URL** : `/api/servers/{sid}/channels/{id}/messages`. `DELETE /api/messages/{id}` utilise le `server_id` stocké dans le message (modèle de données, [arc42 §5.2](../arc42/arc42-draft.md#52-modèle-de-données-mvp)).
+- **`server_id` dans l'URL** : `/api/servers/{sid}/channels/{id}/messages`. `DELETE /api/messages/{id}` utilise le `server_id` stocké dans le message (modèle de données, [arc42 §5.2](../arc42/arc42.md#52-modèle-de-données-mvp)).
 - **Une route interne** dans chat, appelée par realtime : `GET /internal/servers/{sid}/members/{user_id}?channel_id={id}` renvoie le rôle ; 403 si non-membre, 404 si le channel n'appartient pas au serveur.
 - realtime **n'a pas de cache** : il appelle chat (timeout 2 s) au `subscribe` et à chaque nouvelle authentification sur la WebSocket ; si chat ne répond pas, le `subscribe` est refusé (`unavailable`).
 - **Révocation sur le topic du serveur** : après chaque retrait, chat publie sur `server:{server_id}` (ADR-0006) `member.removed` `{server_id, user_id}` (exclusion ou départ) ou un seul `server.deleted` `{server_id}` (suppression du serveur par le départ de son admin). realtime désabonne aussitôt le ou les membres concernés (`{ "op": "unsubscribed", "server_id", "reason": "removed" }`). Cela ramène le délai de 15 min à quelques millisecondes.

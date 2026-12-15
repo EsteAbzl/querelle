@@ -4,7 +4,7 @@
 
 > 🚧 **Brouillon**
 
-Extrait de l'arc42, [§5 Vue en briques](../arc42/arc42-draft.md#5-vue-en-briques-containers).
+Extrait de l'arc42, [§5 Vue en briques](../arc42/arc42.md#5-vue-en-briques-containers).
 
 Toutes les routes exigent l'en-tête `Authorization: Bearer <access_token>`, sauf :
 
