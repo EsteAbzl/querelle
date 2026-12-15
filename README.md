@@ -81,7 +81,7 @@ Lancer un service hors de Docker et ses tests : voir [services/auth](services/au
 
 Une ligne JSON par message de log (`service`, `request_id`, `message`…) ; chaque requête HTTP donne une ligne `"message": "request"` avec `route`, `status` et `duration_ms`.
 
-Chaque réponse renvoie son `request_id` dans l'en-tête `X-Request-ID` (onglet Réseau du navigateur). Pour un message envoyé, le même `request_id` apparaît dans la requête de chat, puis dans la ligne `event_relayed` de realtime ([arc42 §8.2](docs/arc42/arc42-draft.md#82-observabilité)).
+Chaque réponse renvoie son `request_id` dans l'en-tête `X-Request-ID` (onglet Réseau du navigateur). Pour un message envoyé, le même `request_id` apparaît dans la requête de chat, puis dans la ligne `event_relayed` de realtime ([arc42 §8.2](docs/arc42/arc42.md#82-observabilité)).
 
 ```bash
 docker compose logs -f chat realtime
