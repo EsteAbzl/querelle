@@ -366,9 +366,10 @@ onBeforeUnmount(() => document.removeEventListener('click', handleDocumentClick)
   position: absolute;
   z-index: 3;
   top: calc(100% + 4px);
+  /* As wide as the column, which clips anything wider. */
+  right: 8px;
   left: 8px;
   display: flex;
-  width: min(280px, calc(100vw - 32px));
   max-height: min(70vh, 480px);
   flex-direction: column;
   overflow-y: auto;
