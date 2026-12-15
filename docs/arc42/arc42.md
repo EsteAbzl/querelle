@@ -391,7 +391,7 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 
 * Corrélation : le request_id est repris de l'en-tête `X-Request-ID` (ou créé) et renvoyé dans la réponse. realtime le transmet à chat lors de la vérification d'appartenance, et les événements Redis le portent : un message se suit de la requête dans chat jusqu'à son relais par realtime (`event_relayed`).
 
-* Métriques : Traefik expose, sur un port interne non publié, le débit, les codes de statut et la latence de chaque service. Rien ne les collecte ni ne les affiche encore.
+* Métriques : Traefik expose, sur un port interne non publié, le débit, les codes de statut et la latence de chaque service. Dans le MVP, aucun conteneur ne les collecte ni ne les affiche ([§11.2](#112-dette-technique)).
 
 * Conçu, non livré : collecte et affichage de ces métriques, métriques propres aux services (connexions WebSocket, événements), alertes, logs centralisés et traces, ajoutés quand le déploiement compte plusieurs instances ([§7.2](#72-cible-conçue-non-réalisée)).
 
