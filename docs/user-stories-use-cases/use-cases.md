@@ -1,7 +1,6 @@
 # Use Cases
-Les fonctionnalités de l'application
 
-TODO
+Les fonctionnalités de l'application, décrites cas par cas. Le diagramme de cas d'utilisation est dans l'[arc42 §3.3](../arc42/arc42.md#33-cas-dutilisation).
 
 ## UC-01 - Authentification sécurisée OAuth2
 
