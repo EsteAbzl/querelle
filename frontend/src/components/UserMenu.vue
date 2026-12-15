@@ -115,9 +115,4 @@ onBeforeUnmount(() => document.removeEventListener('click', handleDocumentClick)
 .menu :deep(.base-button) {
   justify-content: flex-start;
 }
-
-.chevron {
-  line-height: 0.5;
-  font-size: 1.4rem;
-}
 </style>
