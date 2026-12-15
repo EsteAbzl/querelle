@@ -233,8 +233,8 @@ sequenceDiagram
     participant bob as Front Bob
 
     alice->>chat: POST /api/servers/{sid}/channels/{id}/messages
-    chat->>db: BEGIN ; Alice membre de sid, channel dans sid ? (requête locale)
-    chat->>db: INSERT (id UUIDv7) ; COMMIT
+    chat->>db: BEGIN, puis vérifie : Alice membre de sid, channel dans sid (requête locale)
+    chat->>db: INSERT (id UUIDv7), puis COMMIT
     chat-->>alice: 201 Created
     chat-)redis: PUBLISH server:{sid} message.created
     redis-)realtime: événement (instances abonnées)
