@@ -357,11 +357,6 @@ onBeforeUnmount(() => document.removeEventListener('click', handleDocumentClick)
   white-space: nowrap;
 }
 
-.chevron {
-  line-height: 0.5;
-  font-size: 1.4rem;
-}
-
 .menu {
   position: absolute;
   z-index: 3;
