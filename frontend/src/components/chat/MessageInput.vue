@@ -124,6 +124,8 @@ defineExpose({ focus: () => field.value?.focus() })
 
 .field {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   resize: none;
   font: inherit;
   color: inherit;
