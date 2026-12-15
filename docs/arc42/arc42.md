@@ -8,20 +8,16 @@ Projet Architecture Microservice : Querelle
 
 ABEHZELE Esteban · CAPBLANCQ Sylvain · CAZET-SUPERVIELLE Raphaël · CHOSSON Clément — Année 2026-2027
 
-> 🚧 **Brouillon**
-
 ## Table des matières
-
-🚧 = brouillon
 
 1. [Introduction et objectifs](#1-introduction-et-objectifs)
 2. [Contraintes](#2-contraintes)
-3. [Contexte et périmètre](#3-contexte-et-périmètre) 🚧
-4. [Stratégie de solution](#4-stratégie-de-solution) 🚧
-5. [Vue en briques (containers)](#5-vue-en-briques-containers) 🚧 — contrat d'API : [docs/api](../api/README.md) 🚧
-6. [Vue d'exécution (scénarios clés)](#6-vue-dexécution-scénarios-clés) 🚧
-7. [Vue de déploiement](#7-vue-de-déploiement) 🚧
-8. [Concepts transverses](#8-concepts-transverses) 🚧
+3. [Contexte et périmètre](#3-contexte-et-périmètre)
+4. [Stratégie de solution](#4-stratégie-de-solution)
+5. [Vue en briques (containers)](#5-vue-en-briques-containers) — contrat d'API : [docs/api](../api/README.md)
+6. [Vue d'exécution (scénarios clés)](#6-vue-dexécution-scénarios-clés)
+7. [Vue de déploiement](#7-vue-de-déploiement)
+8. [Concepts transverses](#8-concepts-transverses)
 9. [Décisions d'architecture](#9-décisions-darchitecture)
 10. [Exigences de qualité — scénarios](#10-exigences-de-qualité--scénarios)
 11. [Risques et dette technique](#11-risques-et-dette-technique)
@@ -34,7 +30,7 @@ ABEHZELE Esteban · CAPBLANCQ Sylvain · CAZET-SUPERVIELLE Raphaël · CHOSSON C
 
 ## 1.1. Le produit
 
-Querelle est une messagerie communautaire (type Discord) pour supporters « ultras » / hooligans : les utilisateurs se regroupent en serveurs (crews), discutent dans des channels en temps réel, et (à terme) organisent des rendez-vous entre serveurs. La connexion se fait avec un compte Google.
+Querelle est une messagerie communautaire (type Discord) pour supporters « ultras » / hooligans : les utilisateurs se regroupent en serveurs (crews), discutent dans des channels en temps réel. La connexion se fait avec un compte Google. Les rendez-vous entre serveurs, les messages privés, les mentions et le classement sont conçus mais pas réalisés ([§8.6](#86-fonctionnalités-conçues-non-réalisées)).
 
 ## 1.2. Objectifs de qualité (top 4, par priorité)
 
@@ -71,25 +67,13 @@ Querelle est une messagerie communautaire (type Discord) pour supporters « ultr
 
 # 3. Contexte et périmètre
 
-> 🚧 **Brouillon**
-
 ## 3.1. Contexte métier
 
-```mermaid
-flowchart LR
-    membre(["Membre / Admin de serveur"])
-    exploitant(["Exploitant"])
-    querelle["Querelle"]
-    google["Google"]
+![Contexte de l'application Querelle (C4, niveau 1)](../c4/c4-layer1-contexte.drawio.svg)
 
-    membre -- "HTTPS (REST) + WSS" --> querelle
-    exploitant -- "Logs, /health" --> querelle
-    querelle -- "Connexion OAuth 2.0" --> google
-```
+*Figure 1 — Contexte (C4, niveau 1)* — source éditable : [c4-layer1-contexte.drawio.svg](../c4/c4-layer1-contexte.drawio.svg)
 
-*Figure 1 — Contexte métier*
-
-Système externe : Google, pour la connexion (OAuth 2.0 / OpenID Connect).
+Querelle a quatre types d'utilisateurs : le visiteur, qui n'est pas encore connecté ; le membre ; l'administrateur du serveur qu'il a créé ; l'exploitant, qui lance l'application et la surveille. Le seul système externe est Google, qui vérifie l'identité de l'utilisateur à la connexion (OAuth 2.0 / OpenID Connect). Les comptes, les sessions et les droits restent gérés par Querelle. Les diagrammes C4 sont regroupés dans [c4.md](../c4/c4.md).
 
 ## 3.2. Contexte technique
 
@@ -98,6 +82,7 @@ Système externe : Google, pour la connexion (OAuth 2.0 / OpenID Connect).
 | Front → services (via Traefik) | HTTPS, JSON REST | Commandes (créer, envoyer, supprimer) et lectures (listes, historique). |
 | Front ↔ realtime (via Traefik) | WSS (JSON) | Réception des événements poussés (nouveau message, suppression). |
 | auth ↔ Google | HTTPS, OAuth 2.0 / OpenID Connect | Vérifier l'identité de l'utilisateur à la connexion. |
+| Exploitant → machine hôte | Docker Compose, `docker compose logs`, `/health` | Lancer l'application, lire les logs, vérifier que chaque service répond. |
 
 ## 3.3. Cas d'utilisation
 
@@ -105,14 +90,12 @@ Système externe : Google, pour la connexion (OAuth 2.0 / OpenID Connect).
 
 *Figure 2 — Diagramme de cas d'utilisation (MVP)* — source éditable : [use-case-diagram.drawio.svg](../user-stories-use-cases/use-case-diagram.drawio.svg) (diagrams.net / extension VS Code Draw.io Integration)
 
-L'admin serveur hérite de tous les cas d'utilisation du membre et y ajoute la modération de son serveur. Google n'intervient qu'à la connexion ; à la première connexion, le membre choisit son pseudo. Les cas en pointillés sont des bonus, codés seulement si le temps le permet. Les fonctionnalités conçues sans être codées (rencontres entre serveurs, messages privés, mentions, classement) n'apparaissent pas ici.
+L'admin serveur hérite de tous les cas d'utilisation du membre et y ajoute la modération de son serveur. Google n'intervient qu'à la connexion ; à la première connexion, le membre choisit son pseudo. Les cas en pointillés sont des bonus, hors du périmètre MVP. Les fonctionnalités conçues sans être codées (rencontres entre serveurs, messages privés, mentions, classement) n'apparaissent pas ici : elles sont décrites en [§8.6](#86-fonctionnalités-conçues-non-réalisées).
 
 
 ---
 
 # 4. Stratégie de solution
-
-> 🚧 **Brouillon**
 
 | Problème | Décision | ADR |
 | --- | --- | --- |
@@ -131,39 +114,13 @@ L'admin serveur hérite de tous les cas d'utilisation du membre et y ajoute la m
 
 # 5. Vue en briques (containers)
 
-> 🚧 **Brouillon**
+![Vues container de l'application Querelle (C4, niveau 2)](../c4/c4-layer2-container.drawio.svg)
 
-```mermaid
-flowchart TB
-    front["Front web<br/>SPA"]
-    traefik["Traefik<br/>reverse proxy"]
-    auth["auth"]
-    chat["chat<br/><small>module community · module messages</small>"]
-    realtime["realtime"]
-    google(["Google"])
-    auth_db[("PostgreSQL<br/>auth_db")]
-    chat_db[("PostgreSQL<br/>chat_db")]
-    redis[("Redis<br/>Pub/Sub")]
+*Figure 3 — Vue en briques (C4, niveau 2) : vue détaillée à gauche, vue simplifiée à droite* — source éditable : [c4-layer2-container.drawio.svg](../c4/c4-layer2-container.drawio.svg) ; le même fichier contient la vue simplifiée, voir [c4.md](../c4/c4.md)
 
-    front -- "HTTPS" --> traefik
-    front -- "WSS /ws" --> traefik
-    traefik -- "/api/auth/*" --> auth
-    traefik -- "/api/servers/*, /api/invites/*<br/>/api/channels/*, /api/messages/*" --> chat
-    traefik -- "/ws" --> realtime
+Le front passe par Traefik, seul point d'entrée ([ADR-0009](../adr/0009-reverse-proxy-traefik.md)) : il route chaque préfixe vers le bon service, limite le débit par client et répartit la charge entre les instances d'un service. Une seule règle Traefik couvre les quatre préfixes de chat. Les routes /internal/* ne sont pas routées : elles ne sont accessibles que sur le réseau Docker interne, jamais depuis le navigateur.
 
-    auth -- "OAuth 2.0<br/>échange du code" --> google
-    auth --> auth_db
-    chat --> chat_db
-    chat -- "PUBLISH server:{id}<br/>(message.created, message.deleted,<br/>member.added, member.removed, server.deleted,<br/>channel.created, channel.renamed)" --> redis
-    realtime -- "SUBSCRIBE server:{id}" --> redis
-    realtime -- "vérifie appartenance<br/>(HTTP, sans cache)" --> chat
-```
-
-*Figure 3 — Vue en briques (containers)*
-
-Le front passe par Traefik, seul point d'entrée ([ADR-0009](../adr/0009-reverse-proxy-traefik.md)) : il route chaque préfixe vers le bon service et répartit la charge entre ses instances. Une seule règle couvre chat : il n'y a plus de conflit de préfixe sur `/api/servers`. Les routes /internal/* ne sont pas routées : elles ne sont accessibles que sur le réseau Docker interne, jamais depuis le navigateur.
-
-chat ne fait **aucun appel synchrone** à un autre service : l'appartenance est vérifiée par une requête SQL locale, dans la même transaction que l'écriture. Seul realtime appelle chat (route interne, au `subscribe` et à chaque nouvelle authentification sur la WebSocket). Redis ne porte qu'un type de topic, `server:{id}` : il transporte les messages **et** les révocations, qui arrivent ainsi uniquement aux instances de realtime concernées, dans l'ordre où chat les a publiés.
+chat ne fait **aucun appel synchrone** à un autre service : l'appartenance est vérifiée par une requête SQL locale, dans la même transaction que l'écriture. Seul realtime appelle chat (route interne, au `subscribe` et à chaque nouvelle authentification sur la WebSocket). chat et realtime lisent la clé publique d'auth (jwks.json) pour vérifier les JWT, puis la gardent en cache. Redis ne porte qu'un type de topic, `server:{id}` : il transporte les messages **et** les révocations, qui arrivent ainsi uniquement aux instances de realtime concernées, dans l'ordre où chat les a publiés.
 
 ## 5.1. Responsabilités et API
 
@@ -182,7 +139,7 @@ chat est découpé en deux modules :
 
 Cette frontière permet de ressortir `messages` en service séparé si son volume l'exige ([§8.4](#84-passage-à-léchelle-conçu)) : `get_role` deviendrait alors un appel HTTP ou une lecture dans une copie locale des appartenances.
 
-Le contrat d'API public est inchangé (mêmes routes, mêmes corps) ; il est décrit dans [docs/api](../api/README.md) ([chat](../api/chat.md), [realtime](../api/realtime.md)).
+Le contrat d'API est décrit dans [docs/api](../api/README.md) ([chat](../api/chat.md), [realtime](../api/realtime.md)).
 
 ## 5.2. Modèle de données (MVP)
 
@@ -253,7 +210,7 @@ Deux rôles par serveur, stockés dans MEMBERSHIP.role : admin (modération du s
 USER vit dans auth_db ; SERVER, MEMBERSHIP, CHANNEL, INVITE et MESSAGE vivent dans chat_db. Entre les deux bases, pas de clé étrangère : user_id et author_id sont des références logiques. **Dans chat_db, les clés étrangères sont réelles** :
 
 * MESSAGE référence le couple (CHANNEL.id, CHANNEL.server_id) : la base garantit qu'un message est dans un channel de son propre serveur.
-* Toutes les clés vers SERVER sont en ON DELETE CASCADE : supprimer un serveur supprime ses appartenances, invitations, channels **et messages** dans la même transaction. Il n'y a plus de messages orphelins à purger.
+* Toutes les clés vers SERVER sont en ON DELETE CASCADE : supprimer un serveur supprime ses appartenances, invitations, channels **et messages** dans la même transaction. Aucun message orphelin ne reste à purger.
 
 MEMBERSHIP.username et MESSAGE.author_username sont copiés du JWT pour afficher les membres et l'historique sans appeler auth. Un pseudo modifié (ACC-02) n'est pas répercuté sur les messages déjà écrits ; dans MEMBERSHIP, il est mis à jour quand l'utilisateur recharge ses serveurs.
 
@@ -262,8 +219,6 @@ USER ne garde que l'identifiant Google (google_sub, ou demo:<uuid> pour un compt
 ---
 
 # 6. Vue d'exécution (scénarios clés)
-
-> 🚧 **Brouillon**
 
 ## 6.1. Envoi et réception d'un message
 
@@ -286,9 +241,13 @@ sequenceDiagram
     realtime-)bob: op: event, message.created
 ```
 
-*Figure 5 — Envoi et réception d'un message*
+*Figure 5 — Envoi et réception d'un message (séquence)*
 
-Points à défendre :
+![Processus BPMN : envoi d'un message](../bpmn/bpmn-envoi-message.drawio.svg)
+
+*Figure 6 — Envoi d'un message (BPMN)* — source éditable : [bpmn-envoi-message.drawio.svg](../bpmn/bpmn-envoi-message.drawio.svg)
+
+Points clés :
 
 * Aucun appel à un autre service sur le chemin d'écriture : l'appartenance est vérifiée par chat dans la même transaction que l'insertion ([ADR-0012](../adr/0012-fusion-chat.md)).
 
@@ -300,15 +259,19 @@ Points à défendre :
 
 ## 6.2. Connexion / reconnexion WebSocket et rattrapage
 
+![Processus BPMN : ouverture d'un serveur](../bpmn/bpmn-ouverture-serveur.drawio.svg)
+
+*Figure 7 — Ouverture d'un serveur : abonnement et historique (BPMN)* — source éditable : [bpmn-ouverture-serveur.drawio.svg](../bpmn/bpmn-ouverture-serveur.drawio.svg)
+
 1. Le front ouvre /ws et envoie {op: auth} → realtime valide le JWT localement.
 
-2. Pour chaque serveur affiché, {op: subscribe, server_id} → la gateway s'abonne au topic Redis server:{server_id} si aucun de ses clients ne l'était déjà (désabonnement quand le dernier part) et attend la confirmation, **puis** vérifie l'appartenance auprès de chat, et confirme ({op: subscribed}). Dans cet ordre, un retrait publié pendant la vérification est forcément reçu ([ADR-0010](../adr/0010-verification-appartenance.md)). Ensuite seulement, le front charge l'historique et dédoublonne par id.
+2. Pour chaque serveur affiché, {op: subscribe, server_id} → realtime s'abonne au topic Redis server:{server_id} si aucun de ses clients ne l'était déjà (désabonnement quand le dernier part) et attend la confirmation, **puis** vérifie l'appartenance auprès de chat, et confirme ({op: subscribed}). Dans cet ordre, un retrait publié pendant la vérification est forcément reçu ([ADR-0010](../adr/0010-verification-appartenance.md)). Ensuite seulement, le front charge l'historique et dédoublonne par id.
 
-3. Avant l'expiration de l'access token (15 min), le front obtient un token frais (POST /api/auth/refresh) et renvoie {op: auth} sur la même connexion ; la gateway revérifie alors l'appartenance de chaque abonnement et désabonne le client des serveurs qu'il a quittés ou dont il a été exclu (filet de sécurité : normalement, l'événement member.removed ou server.deleted l'a déjà désabonné, [ADR-0010](../adr/0010-verification-appartenance.md)). Sans renouvellement, la gateway ferme la connexion.
+3. Avant l'expiration de l'access token (15 min), le front obtient un token frais (POST /api/auth/refresh) et renvoie {op: auth} sur la même connexion ; realtime revérifie alors l'appartenance de chaque abonnement et désabonne le client des serveurs qu'il a quittés ou dont il a été exclu (filet de sécurité : normalement, l'événement member.removed ou server.deleted l'a déjà désabonné, [ADR-0010](../adr/0010-verification-appartenance.md)). Sans renouvellement, realtime ferme la connexion (code 4002).
 
 4. Après une reconnexion (backoff exponentiel), et à chaque ouverture d'un channel, le front appelle GET /api/servers/{sid}/channels/{id}/messages?after={dernier_id_reçu} pour combler le trou.
 
-Si la gateway perd sa connexion à Redis, elle ferme les WebSockets de ses clients (code 4003) pour les forcer à se reconnecter et rattraper.
+Si realtime perd sa connexion à Redis, il ferme les WebSockets de ses clients (code 4003) pour les forcer à se reconnecter et rattraper.
 
 ## 6.3. Authentification (connexion Google)
 
@@ -332,7 +295,15 @@ sequenceDiagram
     auth-->>front: access token JWT (15 min) + nouveau cookie refresh (rotation)
 ```
 
-*Figure 6 — Connexion avec Google*
+*Figure 8 — Connexion avec Google (séquence)*
+
+![Processus BPMN : connexion](../bpmn/bpmn-auth-connexion.svg)
+
+*Figure 9 — Connexion, du chargement de l'application au choix du pseudo (BPMN)*
+
+![Processus BPMN : session](../bpmn/bpmn-auth-session.svg)
+
+*Figure 10 — Renouvellement et fin de session : POST /refresh et POST /logout (BPMN)*
 
 * Querelle ne voit jamais le mot de passe : Google s'en charge. Le paramètre state protège contre la falsification de requête (CSRF).
 
@@ -340,74 +311,38 @@ sequenceDiagram
 
 * Connexion de démo (si AUTH_DEMO_LOGIN=true) : POST /api/auth/demo/login remplace les étapes 1 à 9 ; le compte est créé sans Google et le front passe directement au choix du pseudo.
 
-* Ensuite, Querelle n'appelle plus Google : chaque service vérifie le JWT avec la clé publique de jwks.json. À expiration (15 min), le front appelle POST /api/auth/refresh : l'ancien refresh token est consommé et un nouveau est posé en cookie. Si un refresh token déjà utilisé est présenté (vol probable), toute la session est révoquée (ADR-0008).
+* Ensuite, Querelle n'appelle plus Google : chaque service vérifie le JWT avec la clé publique de jwks.json. À expiration (15 min), le front appelle POST /api/auth/refresh : l'ancien refresh token est consommé et un nouveau est posé en cookie. Si un refresh token déjà utilisé est présenté (vol probable), toute la session est révoquée ([ADR-0008](../adr/0008-authentification-jwt.md)).
+
+## 6.4. Exclusion d'un membre
+
+![Processus BPMN : exclusion d'un membre](../bpmn/bpmn-exclusion-membre.drawio.svg)
+
+*Figure 11 — Exclusion d'un membre (BPMN)* — source éditable : [bpmn-exclusion-membre.drawio.svg](../bpmn/bpmn-exclusion-membre.drawio.svg)
+
+1. L'admin appelle DELETE /api/servers/{sid}/members/{user_id}. chat vérifie qu'il est admin du serveur, supprime l'appartenance, répond 204, puis publie member.removed sur server:{sid}.
+
+2. Chaque instance de realtime abonnée à server:{sid} désabonne aussitôt les connexions du membre exclu, puis relaie l'événement aux autres membres, qui mettent à jour la liste des membres. Le front du membre exclu retire le serveur de sa liste.
+
+3. Dès la requête suivante, chat refuse au membre exclu toute écriture ou lecture sur le serveur (403). Il peut revenir avec une nouvelle invitation.
+
+Si member.removed est perdu (Redis Pub/Sub est « at-most-once »), la revérification faite à chaque authentification sur la WebSocket désabonne le membre exclu au plus 15 min plus tard ([ADR-0010](../adr/0010-verification-appartenance.md)). Quand l'admin quitte son serveur, chat supprime le serveur et publie server.deleted : tous les membres en sont désabonnés de la même façon.
 
 
 ---
 
 # 7. Vue de déploiement
 
-> 🚧 **Brouillon**
-
 ## 7.1. MVP (rendu et démo)
 
 docker compose up lance, en une seule instance chacun : traefik, front, auth, chat, realtime, postgres 18 (1 instance, 2 bases) et redis (Pub/Sub, non exposé).
 
-Configuration par variables d'environnement (.env.example fourni), aucun secret commité. La clé privée JWT n'est fournie qu'à auth. Les identifiants du client OAuth Google (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET) vont dans .env ; le README explique comment les créer. AUTH_DEMO_LOGIN=true active la connexion de démo, qui ne demande ni compte Google ni client OAuth (désactivée par défaut). Sans GOOGLE_CLIENT_ID, auth démarre quand même ; seule la connexion Google est indisponible.
+Configuration par variables d'environnement (.env.example fourni), aucun secret commité. La clé privée JWT est un secret Docker (`secrets/jwt-private.pem`, généré par `infra/scripts/gen-jwt-key.sh`) monté dans le seul conteneur auth. Les identifiants du client OAuth Google (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET) vont dans .env ; le README explique comment les créer. AUTH_DEMO_LOGIN=true active la connexion de démo, qui ne demande ni compte Google ni client OAuth (désactivée par défaut). Sans GOOGLE_CLIENT_ID, auth démarre quand même ; seule la connexion Google est indisponible.
 
-```mermaid
-flowchart LR
-    subgraph poste["«device» Poste de l'utilisateur"]
-        subgraph nav["«execution environment» Navigateur web"]
-            spa["«artifact»<br/>Application front (SPA)<br/><small>HTML / JS / CSS</small>"]
-        end
-    end
+![Diagramme de déploiement du MVP](deploiement-mvp.drawio.svg)
 
-    subgraph hote["«device» Machine hôte (Linux, macOS ou Windows)"]
-        subgraph docker["«execution environment» Docker Engine — docker compose up"]
-            traefik["«container» traefik<br/><small>reverse proxy, TLS, ports 80 → 443 publiés</small>"]
-            subgraph reseau["réseau Docker interne"]
-                front["«container» front :3000<br/><small>serveur web statique (build du front)</small>"]
-                auth["«container» auth :8001<br/><small>FastAPI · OAuth, JWT RS256</small>"]
-                realtime["«container» realtime :8004<br/><small>FastAPI · WebSocket, sans état</small>"]
-                chat["«container» chat :8002<br/><small>FastAPI · serveurs, membres, channels, messages</small>"]
-                subgraph pg["«container» postgres — 1 instance, port 5432 non publié"]
-                    auth_db[("auth_db")]
-                    chat_db[("chat_db")]
-                end
-                redis[("«container» redis<br/><small>Pub/Sub, port 6379 non publié</small>")]
-                env[/"«file» .env (non commité)<br/><small>GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, clés JWT…</small>"/]
-            end
-            volume[("volume Docker nommé<br/><small>persistance des données</small>")]
-        end
-    end
+*Figure 12 — Diagramme de déploiement (MVP)* — source éditable : [deploiement-mvp.drawio.svg](deploiement-mvp.drawio.svg)
 
-    google["«système externe» Google<br/><small>OAuth 2.0 / OpenID Connect<br/>accounts.google.com</small>"]
-
-    spa -- "HTTPS (front, REST)<br/>+ WSS" --> traefik
-    traefik -- "/" --> front
-    traefik -- "/api/auth/*" --> auth
-    traefik -- "/api/servers/*, /api/invites/*, /api/channels/*, /api/messages/*" --> chat
-    traefik -- "/ws" --> realtime
-    spa -. "redirection du navigateur vers Google (consentement)" .-> google
-
-    auth -- "HTTPS (vérification du jeton Google)" --> google
-    realtime -- "/internal appartenance" --> chat
-    chat -- "PUBLISH server:{id}" --> redis
-    realtime -- "SUBSCRIBE server:{id}" --> redis
-
-    auth --> auth_db
-    chat --> chat_db
-    pg --- volume
-    env -.- auth
-
-    note["Note — MVP :<br/>• un conteneur par service<br/>• Traefik est le seul conteneur publié (80 redirige vers 443) : il termine TLS, sert le front et route l'API et la WebSocket<br/>• /internal/*, PostgreSQL et Redis restent sur le réseau Docker interne<br/>• Traefik expose ses métriques sur un port interne (8082), non publié<br/>• les données survivent aux redémarrages (volume)"]
-    note ~~~ spa
-```
-
-*Figure 7 — Diagramme de déploiement (MVP)*
-
-Tous les conteneurs tournent sur une seule machine et communiquent par le réseau Docker interne. Le navigateur ne parle qu'à Traefik, seul conteneur publié, en HTTPS / WSS sur `https://localhost` (le port 80 redirige vers 443) ; Traefik termine TLS avec un certificat auto-signé qu'il génère lui-même, à accepter une fois dans le navigateur ([ADR-0013](../adr/0013-tls-traefik.md)). Derrière lui, le trafic interne reste en HTTP. Traefik sert le front et route l'API (REST) et la WebSocket vers les services (une instance par service dans le MVP, dont une seule instance de realtime ; Traefik répartirait la charge entre plusieurs instances en cible, [ADR-0009](../adr/0009-reverse-proxy-traefik.md)). Les appels /internal/* (appartenance), PostgreSQL et Redis ne sont jamais exposés à l'extérieur. Traefik expose aussi ses métriques (débit, codes de statut, latence par service) sur un port interne non publié ; aucun conteneur ne les collecte dans le MVP ([§8.2](#82-observabilité)). Les secrets sont lus dans le fichier .env, et les données survivent aux redémarrages grâce au volume pgdata. Le déploiement cible, avec plusieurs instances, est décrit en 7.2.
+Tous les conteneurs tournent sur une seule machine et communiquent par le réseau Docker interne. Le navigateur ne parle qu'à Traefik, seul conteneur publié, en HTTPS / WSS sur `https://localhost` (le port 80 redirige vers 443) ; Traefik termine TLS avec un certificat auto-signé qu'il génère lui-même, à accepter une fois dans le navigateur ([ADR-0013](../adr/0013-tls-traefik.md)). Derrière lui, le trafic interne reste en HTTP. Traefik sert le front et route l'API (REST) et la WebSocket vers les services (une instance par service dans le MVP, dont une seule instance de realtime ; Traefik répartirait la charge entre plusieurs instances en cible, [ADR-0009](../adr/0009-reverse-proxy-traefik.md)). Les appels /internal/* (appartenance), PostgreSQL et Redis ne sont jamais exposés à l'extérieur. Traefik expose aussi ses métriques (débit, codes de statut, latence par service) sur un port interne non publié ; aucun conteneur ne les collecte dans le MVP ([§8.2](#82-observabilité)). Les mots de passe des bases et les identifiants Google sont lus dans le fichier .env, la clé privée JWT dans le secret Docker ; les données survivent aux redémarrages grâce au volume pgdata. Redis ne persiste rien : il ne transporte que des événements éphémères. Le déploiement cible, avec plusieurs instances, est décrit en 7.2.
 
 ## 7.2. Cible conçue (non réalisée)
 
@@ -416,15 +351,13 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 | PostgreSQL | Instance managée par service, primaire + réplique en lecture (historique servi par les répliques). |
 | chat | Plusieurs instances derrière Traefik ; ressortir le module `messages` en service quand son volume l'exige ([§8.4](#84-passage-à-léchelle-conçu)). |
 | Temps réel | Plusieurs instances de realtime reliées par Redis Pub/Sub (Redis répliqué ou managé), sans changement de code. |
-| Entrée | Load balancer avec support WebSocket ; pas de sticky session nécessaire (gateway sans état). Certificat Let's Encrypt obtenu et renouvelé par Traefik (`docker-compose.prod.yml`), HSTS ; aucun changement dans les services ([ADR-0013](../adr/0013-tls-traefik.md)). |
+| Entrée | Load balancer avec support WebSocket ; pas de sticky session nécessaire (realtime est sans état). Certificat Let's Encrypt obtenu et renouvelé par Traefik, configuré dans un `docker-compose.prod.yml` à créer, avec HSTS ; aucun changement dans les services ([ADR-0013](../adr/0013-tls-traefik.md)). |
 | Supervision | Collecte et affichage des métriques, d'abord celles déjà exposées par Traefik ([§8.2](#82-observabilité)) puis celles des services, pour suivre latence, trafic, erreurs et saturation ; puis alertes, logs centralisés et traces, ajoutés quand le déploiement compte plusieurs instances. |
 
 
 ---
 
 # 8. Concepts transverses
-
-> 🚧 **Brouillon**
 
 ## 8.1. Sécurité
 
@@ -442,11 +375,13 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 
 * Les rôles ne sont pas dans le JWT : chat les lit dans sa base ; realtime les demande à chat.
 
-* Autorisation dans chaque service : défense en profondeur.
+* Autorisation dans chaque service (défense en profondeur) : Traefik ne fait que router ; chat vérifie le JWT puis le rôle à chaque requête, et realtime vérifie le JWT puis l'appartenance à chaque abonnement.
+
+* Limite de débit : Traefik limite chaque client à 50 requêtes par seconde en moyenne (pointes à 100) sur l'API et la WebSocket.
 
 * Transport ([ADR-0013](../adr/0013-tls-traefik.md)) : HTTPS et WSS jusqu'à Traefik, qui termine TLS ; le port 80 redirige vers 443. Certificat auto-signé en local, Let's Encrypt une fois hébergé (avec HSTS). Le trafic interne reste en clair sur le réseau Docker d'une seule machine.
 
-* Le token WebSocket est envoyé dans le premier message, pas dans l'URL (les URL finissent dans les logs), puis renvoyé avant expiration ; sinon la gateway ferme la connexion.
+* Le token WebSocket est envoyé dans le premier message, pas dans l'URL (les URL finissent dans les logs), puis renvoyé avant expiration ; sinon realtime ferme la connexion.
 
 ## 8.2. Observabilité
 
@@ -462,9 +397,9 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 
 ## 8.3. Résilience
 
-* Timeouts explicites (ex. 2 s) sur les appels HTTP entre services.
+* Timeouts explicites sur les appels sortants : 2 s pour la vérification d'appartenance (realtime → chat) et pour les appels à Google. Un client WebSocket a 5 s pour envoyer son message `auth`, sinon la connexion est fermée (code 4001).
 
-* Redis indisponible : les messages sont toujours enregistrés (201), seule la diffusion est interrompue ; la gateway ferme les WebSockets et les clients rattrapent par l'historique ([§6.2](#62-connexion--reconnexion-websocket-et-rattrapage)).
+* Redis indisponible : les messages sont toujours enregistrés (201), seule la diffusion est interrompue ; realtime ferme les WebSockets et les clients rattrapent par l'historique ([§6.2](#62-connexion--reconnexion-websocket-et-rattrapage)).
 
 * Appartenance : chat la vérifie localement, dans la même transaction que l'écriture ; un membre retiré est refusé dès la requête suivante. realtime n'a pas de cache : il interroge chat à chaque subscribe et à chaque nouvelle authentification, et refuse le subscribe si chat ne répond pas (les abonnements existants continuent). Au retrait d'un membre, chat publie member.removed (ou server.deleted à la suppression du serveur) sur server:{server_id} : realtime désabonne aussitôt les membres concernés. Si l'événement est perdu, la revérification à chaque authentification sur la WebSocket les désabonne au plus 15 min plus tard ([ADR-0010](../adr/0010-verification-appartenance.md)).
 
@@ -480,9 +415,20 @@ Tous les conteneurs tournent sur une seule machine et communiquent par le résea
 
 ## 8.5. Qualité du code
 
-* Un template commun de service (structure, config, logs, health) pour ne pas dupliquer l'effort × 4.
+* Une bibliothèque commune, `libs/common`, partagée par les trois services : vérification des JWT, logs JSON et request_id, format des événements Redis, connexion de démo. Chaque service garde la même structure (configuration, routes, `/health`).
 
-* Tests : unitaires (pytest) + tests d'API par service.
+* Tests : pytest, tests unitaires et tests d'API pour auth, chat, realtime et `libs/common`. Le front n'a pas de tests automatisés ([§11.2](#112-dette-technique)).
+
+## 8.6. Fonctionnalités conçues, non réalisées
+
+Ces fonctionnalités sont hors du MVP. Elles suivent les règles déjà posées : un nouveau domaine devient un nouveau service, avec sa propre base, qui consomme les événements des services existants sans les modifier ([ADR-0003](../adr/0003-decoupage-services.md)) ; dès qu'un consommateur doit traiter tous les événements sans en perdre, il faut des événements durables (NATS JetStream ou Kafka, nouvelle ADR, [ADR-0006](../adr/0006-broker-pub-sub.md)).
+
+| Fonctionnalité | Service et données | Événements | Points d'attention |
+| --- | --- | --- | --- |
+| Mentions et notifications (MSG-07, MSG-08, NOT-01) | Nouveau service `notification`, base `notification_db` : NOTIFICATION (user_id, message_id, server_id, channel_id, lu). Le front repère les mentions `@pseudo` à l'écriture et envoie la liste des user_id mentionnés avec le message ; chat vérifie qu'ils sont membres du serveur. | chat ajoute les user_id mentionnés à `message.created` ; `notification` consomme cet événement depuis le flux durable et publie `notification.created` sur un topic par utilisateur `user:{user_id}`, relayé par realtime. | Une mention ne doit pas être perdue : elle exige le flux durable. Le topic `user:{user_id}` sert aussi à synchroniser les onglets d'un même utilisateur. |
+| Messages privés | Dans chat : un channel de type `direct`, sans serveur, dont les deux participants sont les seuls membres. Les règles d'accès passent toujours par `membership.get_role`. | `message.created` publié sur `user:{user_id}` pour chacun des deux participants. | Pas de rôle admin ni de modération ; à ressortir avec le module `messages` si le volume l'exige ([§8.4](#84-passage-à-léchelle-conçu)). |
+| Rencontres entre serveurs | Nouveau service `meeting`, base `meeting_db` : MEETING (id, serveur qui invite, serveur invité, lieu, date, statut : proposée, acceptée, refusée, annulée). Seuls les admins des deux serveurs proposent, acceptent ou annulent ; `meeting` vérifie leur rôle auprès de chat (route interne, comme realtime). | `meeting.proposed`, `meeting.accepted`, `meeting.cancelled` publiés sur `server:{id}` des deux serveurs : les membres connectés les voient en temps réel. | Lieu et date sont des données sensibles : visibles par les seuls membres des deux serveurs, supprimées après la rencontre. |
+| Classement des serveurs | Nouveau service `ranking`, base `ranking_db` : un score par serveur, recalculé à partir des rencontres et de l'activité. | Consomme `meeting.*` et `message.created` depuis le flux durable ; aucun appel synchrone. | Le classement peut être en retard de quelques secondes : il est recalculé en continu, pas à la lecture. |
 
 
 ---
@@ -520,7 +466,12 @@ Les ADR sont dans le dossier [adr/](../adr/README.md). Récapitulatif :
 | QS-4 | Sécurité | Un non-membre ou un membre exclu poste dans un channel | Refus | 403 immédiat dans tous les cas ; membre exclu désabonné du temps réel dès réception de member.removed, au plus 15 min si l'événement est perdu ; événement journalisé |
 | QS-5 | Portabilité | Une personne extérieure clone le dépôt | Le projet tourne | docker compose up + README, < 10 min |
 
-Idéalement, QS-1 et QS-2 sont démontrés (script de charge k6/Locust + docker restart du service realtime pendant la démo).
+Vérification :
+
+* QS-2 et QS-3 : pendant une conversation, `docker compose restart realtime` (ou `chat`) ; les clients se reconnectent seuls et l'historique comble le trou ([§6.2](#62-connexion--reconnexion-websocket-et-rattrapage)).
+* QS-4 : couvert par les tests d'API de chat (appartenance, exclusion) et de realtime (révocations).
+* QS-5 : suivre le [README](../../README.md) sur une machine vierge.
+* QS-1 n'est pas mesuré : aucun test de charge n'est livré ([§11.2](#112-dette-technique)).
 
 
 ---
@@ -531,15 +482,25 @@ Idéalement, QS-1 et QS-2 sont démontrés (script de charge k6/Locust + docker 
 
 | Risque | Impact | Mitigation |
 | --- | --- | --- |
-| Délai très court | MVP incomplet | Périmètre réduit, template de service commun, front branché tôt sur des mocks du contrat [§5.1](../api/README.md). |
-| WebSocket : partie la plus délicate | Démo cassée | La prototyper en priorité. |
+| Pertes d'événements temps réel | Un message n'apparaît pas tout de suite chez un membre | Redis Pub/Sub est « at-most-once » : le front recharge l'historique après chaque reconnexion et à l'ouverture d'un channel, et dédoublonne par id ([§6.2](#62-connexion--reconnexion-websocket-et-rattrapage)). |
 | Une seule instance realtime dans le MVP | Pas de haute disponibilité du temps réel | Rattrapage via l'historique ([§6.2](#62-connexion--reconnexion-websocket-et-rattrapage)) ; plusieurs instances derrière un load balancer en cible ([§7.2](#72-cible-conçue-non-réalisée)). |
 | Redis unique dans le MVP | Plus de diffusion temps réel tant qu'il est arrêté (l'écriture continue) | Rattrapage via l'historique ; Redis répliqué en cible ([§7.2](#72-cible-conçue-non-réalisée)). |
 | PostgreSQL unique dans le MVP | Panne de toutes les données | Volume persistant ; primaire + répliques par service en cible ([§7.2](#72-cible-conçue-non-réalisée)). |
-| Fuite de la clé privée JWT | Tokens forgés pour n'importe quel utilisateur | Clé uniquement dans auth, lue depuis .env / secret, jamais commitée ; rotation via kid. |
-| Dépendance au service d'authentification Google | Connexion impossible si Google est indisponible ou si le client OAuth n'est pas configuré | Lancement du service auth en mode demo qui permet de se connecter en contournant l'authentification Google (AUTH_DEMO_LOGIN=true, ADR-0008).  |
+| Fuite de la clé privée JWT | Tokens forgés pour n'importe quel utilisateur | Clé uniquement dans auth, montée en secret Docker, jamais commitée ; rotation via kid. |
+| Dépendance au service d'authentification Google | Connexion impossible si Google est indisponible ou si le client OAuth n'est pas configuré | Connexion de démo (AUTH_DEMO_LOGIN=true, [ADR-0008](../adr/0008-authentification-jwt.md)), pour les tests et les démonstrations seulement ; les sessions déjà ouvertes ne dépendent pas de Google. |
 | chat concentre le trafic des serveurs et des messages | Une surcharge des messages ralentit aussi la gestion des serveurs et la route interne appelée par realtime | Plusieurs instances de chat en cible ; frontière interne pour ressortir `messages` ([ADR-0012](../adr/0012-fusion-chat.md)). |
-| « Bus factor » : chacun doit savoir répondre sur tout | Mauvaise note individuelle | Revue croisée des PR. |
+| Reprise par une autre équipe | Décisions et conception perdues | arc42, ADR, contrat d'API et fonctionnalités conçues ([§8.6](#86-fonctionnalités-conçues-non-réalisées)) ; historique Git en Conventional Commits. |
+
+## 11.2. Dette technique
+
+| Dette | Conséquence | Remboursement prévu |
+| --- | --- | --- |
+| Aucun test de charge | QS-1 (p95 < 500 ms) n'est pas mesuré | Script k6 ou Locust : 100 clients WebSocket, 1 message/s chacun, mesure du délai bout en bout. |
+| Pas d'intégration continue | Les tests ne tournent que sur les postes des développeurs | Pipeline qui lance pytest pour chaque service et construit les images à chaque PR. |
+| Front sans tests automatisés | Une régression d'interface n'est vue qu'à la main | Tests de composants (Vitest) sur le store et le client WebSocket. |
+| Métriques exposées mais non collectées | Pas de vue d'ensemble de la latence et des erreurs | Prometheus et Grafana, d'abord sur les métriques de Traefik ([§8.2](#82-observabilité)). |
+| Un seul admin par serveur | L'admin ne peut pas déléguer la modération ; s'il part, le serveur est supprimé | Rôle `moderator` dans MEMBERSHIP et transfert de propriété. |
+| Pseudo copié dans les messages | Un pseudo modifié n'apparaît pas sur les anciens messages | Événement `user.renamed` publié par auth et consommé par chat. |
 
 
 ---
@@ -552,7 +513,7 @@ Idéalement, QS-1 et QS-2 sont démontrés (script de charge k6/Locust + docker 
 | Channel | Fil de discussion textuel dans un serveur. |
 | chat | Service qui regroupe serveurs, membres, rôles, invitations, channels et messages ; source de vérité des autorisations ([ADR-0012](../adr/0012-fusion-chat.md)). |
 | Famille de refresh tokens | Suite des refresh tokens d'une même session ; réutiliser un token déjà remplacé révoque toute la famille. |
-| Gateway / realtime | Service qui maintient les connexions WebSocket et pousse les événements. |
+| realtime | Service sans état qui maintient les connexions WebSocket et pousse aux clients les événements de leurs serveurs ; parfois appelé « gateway ». |
 | JWKS | JSON Web Key Set : document publié par auth contenant les clés publiques (identifiées par kid) qui vérifient les JWT. |
 | JWT | JSON Web Token : jeton signé qui prouve l'identité de l'utilisateur, vérifiable sans appeler auth. |
 | OAuth 2.0 / OpenID Connect | Protocoles standard qui permettent de se connecter avec un compte existant (ici Google) sans donner son mot de passe à l'application. |
