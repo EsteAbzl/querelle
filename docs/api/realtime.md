@@ -2,8 +2,6 @@
 
 # realtime
 
-> 🚧 **Brouillon**
-
 Ne stocke rien : il garde les connexions WebSocket et pousse les événements aux clients. Il reçoit les événements publiés par [chat](chat.md) sur Redis Pub/Sub ([ADR-0006](../adr/0006-broker-pub-sub.md)) : abonnement au topic `server:{server_id}` dès qu'un de ses clients s'abonne à ce serveur, désabonnement quand le dernier part.
 
 Traitement des événements reçus sur `server:{server_id}` ([ADR-0010](../adr/0010-verification-appartenance.md)) :
@@ -14,7 +12,7 @@ Traitement des événements reçus sur `server:{server_id}` ([ADR-0010](../adr/0
 | `server.deleted` | `{ "op": "unsubscribed", "reason": "removed" }` à toutes les connexions abonnées à ce serveur ; pas de relais |
 | Autres types | Relais `{ "op": "event", "type", "data" }` à toutes les connexions abonnées |
 
-Au `subscribe`, la gateway s'abonne d'abord au topic Redis (confirmé), **puis** vérifie l'appartenance auprès de chat : un retrait publié pendant la vérification est forcément reçu, et annule le `subscribe` en cours.
+Au `subscribe`, realtime s'abonne d'abord au topic Redis (confirmé), **puis** vérifie l'appartenance auprès de chat : un retrait publié pendant la vérification est forcément reçu, et annule le `subscribe` en cours.
 
 | Méthode | Route | Remarque |
 | --- | --- | --- |
@@ -67,7 +65,7 @@ Avant un `auth` valide, tout autre message ferme la connexion (4001). Un `auth` 
 | Code d'erreur | Cas | Réaction du front |
 | --- | --- | --- |
 | `forbidden` | `subscribe` sur un serveur dont l'utilisateur n'est pas membre | Ne plus afficher ce serveur. |
-| `unavailable` | chat ne répond pas (la gateway n'a pas de cache, [ADR-0010](../adr/0010-verification-appartenance.md)) | Réessayer le `subscribe` plus tard (backoff). |
+| `unavailable` | chat ne répond pas (realtime n'a pas de cache, [ADR-0010](../adr/0010-verification-appartenance.md)) | Réessayer le `subscribe` plus tard (backoff). |
 | `bad_request` | message illisible ou `op` inconnu | Bug côté front : journaliser. |
 
 ### Codes de fermeture
@@ -78,12 +76,12 @@ Avant un `auth` valide, tout autre message ferme la connexion (4001). Un `auth` 
 | `4002` | Token expiré sans renouvellement | Idem. |
 | `4003` | Connexion à Redis perdue ([ADR-0006](../adr/0006-broker-pub-sub.md)) | Se reconnecter (backoff) et rattraper l'historique. |
 | `4004` | Token renvoyé pour un autre utilisateur (`sub` différent) | Se reconnecter avec le bon compte. |
-| `1013` | auth injoignable : la gateway n'a encore jamais pu lire ses clés publiques et ne peut pas vérifier le token ; ou client trop lent : plus de 256 messages en attente d'envoi | Se reconnecter plus tard (backoff) et rattraper l'historique. |
-| `1001` / `1006` | Arrêt ou redémarrage de la gateway, coupure réseau | Se reconnecter (backoff) et rattraper l'historique. |
+| `1013` | auth injoignable : realtime n'a encore jamais pu lire ses clés publiques et ne peut pas vérifier le token ; ou client trop lent : plus de 256 messages en attente d'envoi | Se reconnecter plus tard (backoff) et rattraper l'historique. |
+| `1001` / `1006` | Arrêt ou redémarrage de realtime, coupure réseau | Se reconnecter (backoff) et rattraper l'historique. |
 
 La connexion est maintenue par les frames ping / pong du protocole WebSocket, envoyées par le serveur : rien à faire côté front.
 
-Les événements publiés sur Redis ont la forme `{ "type", "version", "id", "occurred_at", "data", "request_id" }` ; la gateway transmet `type` et `data` au client (`request_id` ne sert qu'aux logs). L'ordre d'arrivée n'est pas garanti : le front trie les messages par `id` et dédoublonne par `id`.
+Les événements publiés sur Redis ont la forme `{ "type", "version", "id", "occurred_at", "data", "request_id" }` ; realtime transmet `type` et `data` au client (`request_id` ne sert qu'aux logs). L'ordre d'arrivée n'est pas garanti : le front trie les messages par `id` et dédoublonne par `id`.
 
 Côté front (`frontend/src/api/realtime.ts`) : token renouvelé une minute avant son expiration (au plus un quart de sa durée de vie), et renvoyé sur la WebSocket à chaque renouvellement ; après 4001 / 4002, refresh puis reconnexion immédiate (avec backoff si cela se répète) ; sinon backoff exponentiel de 1 s à 30 s (±20 %), raccourci au retour du réseau ou quand l'onglet redevient visible. Chaque `subscribed` déclenche le rattrapage des données déjà chargées (channels, membres, messages `?after=`).
 

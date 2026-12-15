@@ -2,8 +2,6 @@
 
 # chat
 
-> 🚧 **Brouillon**
-
 Serveurs, membres, rôles, invitations, channels **et** messages. Source de vérité des autorisations ([ADR-0012](../adr/0012-fusion-chat.md)).
 
 L'appartenance (et, pour les routes d'un channel, le fait que le channel appartient bien au serveur) est vérifiée localement, dans la même transaction que l'opération : sinon 403 / 404. Le `server_id` est donné par l'URL ([ADR-0010](../adr/0010-verification-appartenance.md)).
