@@ -5,7 +5,7 @@
 
 ## Pourquoi ce système existe-t-il ? bête à corne 
 
-![bête à corne](../images/bete-a-corne.drawio.svg)
+![bête à corne](bete-a-corne.drawio.svg)
 
 **Pourquoi le besoin existe ?**
 
@@ -24,11 +24,11 @@
  ## Avec qui interagit-il, sous quelles contraintes ? Pieuvre 
 Fonctions Principales : 
 
-![diagramme pieuvre FP](../images/pieuvre-fp.drawio.svg)
+![diagramme pieuvre FP](pieuvre-fp.drawio.svg)
 
 Fonction de Contrainte : 
 
-![diagramme pieuvre FC](../images/pieuvre-fc.drawio.svg)
+![diagramme pieuvre FC](pieuvre-fc.drawio.svg)
 
 ### Caractéristiques des fonctions 
 |Fonction |Critère d'évaluation |Niveau | Flexibilité|

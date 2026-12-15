@@ -101,9 +101,9 @@ Système externe : Google, pour la connexion (OAuth 2.0 / OpenID Connect).
 
 ## 3.3. Cas d'utilisation
 
-![Diagramme de cas d'utilisation — Querelle, périmètre MVP](../images/cas-utilisation-perimetre-mvp.drawio.svg)
+![Diagramme de cas d'utilisation — Querelle, périmètre MVP](../user-stories-use-cases/use-case-diagram.drawio.svg)
 
-*Figure 2 — Diagramme de cas d'utilisation (MVP)* — source éditable : [cas-utilisation-perimetre-mvp.drawio.svg](../images/cas-utilisation-perimetre-mvp.drawio.svg) (diagrams.net / extension VS Code Draw.io Integration)
+*Figure 2 — Diagramme de cas d'utilisation (MVP)* — source éditable : [use-case-diagram.drawio.svg](../user-stories-use-cases/use-case-diagram.drawio.svg) (diagrams.net / extension VS Code Draw.io Integration)
 
 L'admin serveur hérite de tous les cas d'utilisation du membre et y ajoute la modération de son serveur. Google n'intervient qu'à la connexion ; à la première connexion, le membre choisit son pseudo. Les cas en pointillés sont des bonus, codés seulement si le temps le permet. Les fonctionnalités conçues sans être codées (rencontres entre serveurs, messages privés, mentions, classement) n'apparaissent pas ici.
 
